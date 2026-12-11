@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — AlgoTrader{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- Summary Metrics -->
+<div class="grid g4 mb-1">
+  <div class="metric">
+    <div class="metric-label">PORTFOLIO VALUE</div>
+    <div class="metric-value" id="m-pv">—</div>
+    <div class="metric-sub up" id="m-pv-sub">Loading…</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">DAY P&amp;L</div>
+    <div class="metric-value" id="m-dpnl">—</div>
+    <div class="metric-sub" id="m-dpnl-sub" style="color:var(--muted)">Today</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">UNREALISED P&amp;L</div>
+    <div class="metric-value" id="m-upnl">—</div>
+    <div class="metric-sub" style="color:var(--muted)">Open positions</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">VIRTUAL CASH</div>
+    <div class="metric-value" id="m-cash">—</div>
+    <div class="metric-sub" style="color:var(--muted)">Paper fund</div>
+  </div>
+</div>
+
+<div class="grid g52 mb-1">
+  <!-- Equity Chart -->
+  <div class="card">
+    <div class="card-title">Portfolio Value · 30-day</div>
+    <canvas id="equityChart" height="160"></canvas>
+  </div>
+  <!-- Live Signals -->
+  <div class="card">
+    <div class="card-title">Strategy Signals</div>
+    <div id="signals-list">
+      <div style="color:var(--muted);font-size:13px">Loading signals…</div>
+    </div>
+  </div>
+</div>
+
+<div class="grid g52">
+  <!-- Live Watchlist -->
+  <div class="card">
+    <div class="flex-between mb-1">
+      <div class="card-title" style="margin:0">Live Watchlist</div>
+      <span id="wl-source" class="badge badge-amber" style="font-size:10px">SIMULATOR</span>
+    </div>
+    <table>
+      <thead><tr><th>Symbol</th><th>Price (₹)</th><th>Change</th><th>Vol</th></tr></thead>
+      <tbody id="watchlist-body">
+        <tr><td colspan="4" style="color:var(--muted);text-align:center;padding:1rem">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <!-- Open Positions -->
+  <div class="card">
+    <div class="card-title">Open Positions</div>
+    <div id="positions-list">
+      <div style="color:var(--muted);font-size:13px">No open positions</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let equityChart;
+
+// ── Load Portfolio Summary ────────────────────────────────────────
+async function loadSummary() {
+  const d = await api('/api/portfolio/summary');
+  document.getElementById('m-pv').textContent   = '₹' + fmt(d.portfolio_value);
+  document.getElementById('m-cash').textContent = '₹' + fmt(d.cash);
+
+  const dpnl = d.day_pnl;
+  const dpnlEl = document.getElementById('m-dpnl');
+  dpnlEl.textContent  = fmtPnl(dpnl);
+  dpnlEl.className    = 'metric-value ' + pnlClass(dpnl);
+
+  const upnl = d.unrealised_pnl;
+  const upnlEl = document.getElementById('m-upnl');
+  upnlEl.textContent = fmtPnl(upnl);
+  upnlEl.className   = 'metric-value ' + pnlClass(upnl);
+
+  document.getElementById('m-pv-sub').textContent =
+    (d.unrealised_pnl >= 0 ? '+' : '') + fmt(((d.unrealised_pnl/d.invested)*100),2) + '% invested';
+  document.getElementById('m-pv-sub').className = 'metric-sub ' + pnlClass(d.unrealised_pnl);
+}
+
+// ── Equity Chart ────────────────────────────────────────────────
+async function loadEquityChart() {
+  const d = await api('/api/market/history?symbol=NIFTY50&days=30');
+  const candles = d.candles || [];
+  const labels  = candles.map(c => c.date.slice(5));   // MM-DD
+  const values  = candles.map(c => c.close);
+
+  const ctx = document.getElementById('equityChart').getContext('2d');
+  if (equityChart) equityChart.destroy();
+  equityChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        borderColor: '#00d4aa',
+        backgroundColor: 'rgba(0,212,170,0.05)',
+        fill: true, tension: 0.4,
+        pointRadius: 0, borderWidth: 1.5
+      }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7280', font: { size: 11 }, maxTicksLimit: 8 } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7280', font: { size: 11 }, callback: v => '₹' + (v/1000).toFixed(1)+'k' } }
+      }
+    }
+  });
+}
+
+// ── Watchlist ────────────────────────────────────────────────────
+async function loadWatchlist() {
+  const d = await api('/api/market/quote?symbols=NIFTY50,BANKNIFTY,SENSEX,RELIANCE,TCS,INFY,HDFCBANK,ICICIBANK,SBIN,WIPRO,BAJFINANCE,TATAMOTORS,ADANIENT,HINDUNILVR,KOTAKBANK,AXISBANK,LT,MARUTI,SUNPHARMA,ONGC');
+  const src = d.source === 'live' ? 'LIVE' : 'SIMULATOR';
+  const srcEl = document.getElementById('wl-source');
+  srcEl.textContent = src;
+  srcEl.className = d.source === 'live' ? 'badge badge-accent' : 'badge badge-amber';
+
+  const tbody = document.getElementById('watchlist-body');
+  tbody.innerHTML = '';
+  for (const [sym, q] of Object.entries(d.quotes || {})) {
+    const cls = q.pct >= 0 ? 'up' : 'down';
+    const sign = q.pct >= 0 ? '+' : '';
+    const vol  = q.volume ? (q.volume/100000).toFixed(1)+'L' : '—';
+    tbody.innerHTML += `
+      <tr>
+        <td><strong>${sym}</strong></td>
+        <td class="mono">₹${fmt(q.price)}</td>
+        <td class="${cls} mono">${sign}${fmt(q.pct,2)}%</td>
+        <td style="color:var(--muted)" class="mono">${vol}</td>
+      </tr>`;
+  }
+}
+
+// ── Signals ─────────────────────────────────────────────────────
+async function loadSignals() {
+  const d = await api('/api/signals/latest');
+  const el = document.getElementById('signals-list');
+  el.innerHTML = '';
+  for (const s of (d.signals || [])) {
+    const cls  = s.signal === 'BUY' ? 'badge-accent' : s.signal === 'SELL' ? 'badge-red' : 'badge-amber';
+    const rsiCls = s.rsi < 35 ? 'up' : s.rsi > 65 ? 'down' : 'neu';
+    el.innerHTML += `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
+        <div>
+          <strong>${s.symbol}</strong>
+          <span style="color:var(--muted);font-size:12px;margin-left:6px">RSI <span class="${rsiCls}">${s.rsi}</span></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="font-size:11px;color:var(--muted)">${s.timestamp}</span>
+          <span class="badge ${cls}">${s.signal}</span>
+        </div>
+      </div>`;
+  }
+}
+
+// ── Open Positions ───────────────────────────────────────────────
+async function loadPositions() {
+  const d  = await api('/api/orders/history');
+  const el = document.getElementById('positions-list');
+  const open = (d.orders || []).filter(o => o.status === 'OPEN');
+  if (!open.length) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:13px">No open paper positions</div>';
+    return;
+  }
+  let html = '';
+  for (const o of open) {
+    const pnlCls = o.pnl >= 0 ? 'up' : 'down';
+    html += `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
+        <div>
+          <strong>${o.symbol}</strong>
+          <span class="badge badge-blue" style="margin-left:6px;font-size:10px">${o.quantity} units</span>
+        </div>
+        <div style="text-align:right">
+          <div class="mono" style="font-size:12px">₹${fmt(o.price)}</div>
+          <div class="${pnlCls} mono" style="font-size:12px">${fmtPnl(o.pnl)}</div>
+        </div>
+      </div>`;
+  }
+  el.innerHTML = html;
+}
+
+// ── Init & Auto-refresh ──────────────────────────────────────────
+async function refresh() {
+  await Promise.all([loadSummary(), loadWatchlist(), loadSignals(), loadPositions()]);
+}
+
+loadEquityChart();
+refresh();
+setInterval(refresh, 5000);   // refresh every 5 s
+</script>
+{% endblock %}

@@ -1,0 +1,177 @@
+﻿{% extends "base.html" %}
+{% block title %}Broker Connect — AlgoTrader{% endblock %}
+{% block page_title %}Broker Connect{% endblock %}
+
+{% block content %}
+<div class="grid grid-2">
+  <!-- Connection Form -->
+  <div class="card">
+    <div class="card-title">Connect Your Broker</div>
+
+    <div id="conn-alert" style="display:none" class="alert"></div>
+
+    <div class="form-group">
+      <label class="form-label">Broker</label>
+      <select class="form-select" id="broker-select" onchange="onBrokerChange()">
+        <option value="zerodha">Zerodha (KiteConnect)</option>
+        <option value="upstox">Upstox</option>
+        <option value="simulator">Simulator (no API needed)</option>
+      </select>
+    </div>
+
+    <div id="api-fields">
+      <div class="form-group">
+        <label class="form-label">API Key</label>
+        <input class="form-input" type="text" id="api-key" placeholder="Enter your broker API key" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" id="secret-label">API Secret</label>
+        <input class="form-input" type="password" id="api-secret" placeholder="Enter API secret / access token" />
+      </div>
+    </div>
+
+    <button class="btn btn-accent" onclick="connectBroker()" id="btn-connect" style="width:100%;margin-top:0.5rem">
+      Connect Broker →
+    </button>
+    <button class="btn btn-red" onclick="disconnectBroker()" style="width:100%;margin-top:8px">
+      Disconnect
+    </button>
+  </div>
+
+  <!-- How-to Guide -->
+  <div style="display:flex;flex-direction:column;gap:1rem">
+    <div class="card">
+      <div class="card-title">Current Status</div>
+      <div id="status-box">
+        <div class="flex-center gap-sm" style="margin-bottom:12px">
+          <span id="status-dot" style="width:10px;height:10px;border-radius:50%;background:var(--amber);display:inline-block"></span>
+          <strong id="status-text">Checking…</strong>
+        </div>
+        <div class="flex-between" style="font-size:13px;margin-bottom:6px">
+          <span style="color:var(--muted)">Broker</span>
+          <span id="status-broker" class="mono">—</span>
+        </div>
+        <div class="flex-between" style="font-size:13px">
+          <span style="color:var(--muted)">Mode</span>
+          <span id="status-mode" class="mono">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Zerodha Setup</div>
+      <div style="font-size:13px;color:var(--muted2);line-height:1.8">
+        <p>1. Log in to <strong style="color:var(--text)">developers.kite.trade</strong></p>
+        <p>2. Create a new app → copy <strong style="color:var(--text)">API Key</strong> &amp; <strong style="color:var(--text)">API Secret</strong></p>
+        <p>3. Install SDK: <code class="mono" style="background:var(--surface2);padding:1px 6px;border-radius:4px;color:var(--accent);font-size:12px">pip install kiteconnect</code></p>
+        <p>4. After connecting, visit the OAuth URL to get your access token</p>
+        <p>5. Paste the <strong style="color:var(--text)">request_token</strong> into API Secret field</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Upstox Setup</div>
+      <div style="font-size:13px;color:var(--muted2);line-height:1.8">
+        <p>1. Log in to <strong style="color:var(--text)">upstox.com/developer</strong></p>
+        <p>2. Create API app → complete OAuth flow</p>
+        <p>3. Install SDK: <code class="mono" style="background:var(--surface2);padding:1px 6px;border-radius:4px;color:var(--accent);font-size:12px">pip install upstox-python-sdk</code></p>
+        <p>4. Enter <strong style="color:var(--text)">API Key</strong> and your <strong style="color:var(--text)">Access Token</strong> in the Secret field</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:1rem">
+  <div class="card-title">⚠ Security &amp; Disclaimer</div>
+  <div style="font-size:13px;color:var(--muted2);line-height:1.9">
+    <p>• API keys are used only at runtime and are <strong style="color:var(--text)">never stored to disk</strong> by this application.</p>
+    <p>• This application uses Paper Trading mode by default — no real orders are placed until you explicitly enable live trading.</p>
+    <p>• Algorithmic trading involves financial risk. Always test strategies thoroughly in paper mode before going live.</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function onBrokerChange() {
+  const broker = document.getElementById('broker-select').value;
+  const fields  = document.getElementById('api-fields');
+  const secretLabel = document.getElementById('secret-label');
+  if (broker === 'simulator') {
+    fields.style.display = 'none';
+  } else {
+    fields.style.display = 'block';
+    secretLabel.textContent = broker === 'upstox' ? 'Access Token' : 'API Secret';
+  }
+}
+
+async function connectBroker() {
+  const broker = document.getElementById('broker-select').value;
+  const key    = document.getElementById('api-key').value.trim();
+  const secret = document.getElementById('api-secret').value.trim();
+  const alertEl = document.getElementById('conn-alert');
+  alertEl.style.display = 'none';
+
+  if (broker !== 'simulator' && (!key || !secret)) {
+    alertEl.className   = 'alert alert-error';
+    alertEl.textContent = 'Please enter both API key and secret.';
+    alertEl.style.display = 'block';
+    return;
+  }
+
+  document.getElementById('btn-connect').textContent = 'Connecting…';
+  const d = await api('/api/broker/connect', {
+    method: 'POST',
+    body: JSON.stringify({ broker, api_key: key || 'simulator', api_secret: secret || 'simulator' })
+  });
+  document.getElementById('btn-connect').textContent = 'Connect Broker →';
+
+  alertEl.style.display = 'block';
+  if (d.success) {
+    alertEl.className   = 'alert alert-success';
+    alertEl.textContent = '✓ ' + d.message;
+    if (d.login_url) {
+      alertEl.innerHTML += `<br><a href="${d.login_url}" target="_blank" style="color:var(--accent)">Complete OAuth Login →</a>`;
+    }
+  } else {
+    alertEl.className   = 'alert alert-error';
+    alertEl.textContent = '✗ ' + d.error;
+  }
+  loadStatus();
+}
+
+async function disconnectBroker() {
+  await api('/api/broker/disconnect', { method: 'POST' });
+  const alertEl = document.getElementById('conn-alert');
+  alertEl.className   = 'alert alert-info';
+  alertEl.textContent = 'Disconnected. Running in simulator mode.';
+  alertEl.style.display = 'block';
+  loadStatus();
+}
+
+async function loadStatus() {
+  const d = await api('/api/broker/status');
+  const dot  = document.getElementById('status-dot');
+  const text = document.getElementById('status-text');
+  document.getElementById('status-broker').textContent = d.broker || 'Simulator';
+  document.getElementById('status-mode').textContent   = d.mode   || 'paper';
+
+  if (d.connected && d.mode === 'live') {
+    dot.style.background  = 'var(--accent)';
+    text.textContent      = 'Connected — Live Mode';
+    text.style.color      = 'var(--accent)';
+  } else if (d.connected) {
+    dot.style.background  = 'var(--amber)';
+    text.textContent      = 'Connected — Paper Mode';
+    text.style.color      = 'var(--amber)';
+  } else {
+    dot.style.background  = 'var(--red)';
+    text.textContent      = 'Disconnected';
+    text.style.color      = 'var(--red)';
+  }
+}
+
+loadStatus();
+onBrokerChange();
+</script>
+{% endblock %}

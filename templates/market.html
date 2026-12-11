@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Market Watch — AlgoTrader{% endblock %}
+{% block page_title %}Market Watch{% endblock %}
+{% block content %}
+<div class="card mb1" id="mw" data-user="{{ user.username }}">
+  <div class="flex-between gap-md mb1">
+    <input class="form-input" id="q" placeholder="Search stock" oninput="draw()">
+    <label style="white-space:nowrap"><input type="checkbox" id="only" onchange="draw()"> Watchlist only</label>
+  </div>
+  <div class="scroll"><table><thead><tr><th></th><th>Symbol</th><th>Price</th><th>Change</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+</div>
+<div class="card"><div class="card-title" id="ct">Click a stock to see its chart</div><canvas id="c"></canvas></div>
+{% endblock %}
+{% block scripts %}
+<script>
+const KEY='watch:'+document.getElementById('mw').dataset.user;
+const ALL='NIFTY50,BANKNIFTY,SENSEX,RELIANCE,TCS,INFY,HDFCBANK,ICICIBANK,SBIN,WIPRO,BAJFINANCE,TATAMOTORS,ADANIENT,HINDUNILVR,KOTAKBANK,AXISBANK,LT,MARUTI,SUNPHARMA,ONGC';
+let quotes={},chart,watch=[];
+try{watch=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+function draw(){
+  const text=document.getElementById('q').value.toUpperCase(),only=document.getElementById('only').checked;
+  const list=Object.keys(quotes).filter(s=>s.includes(text)&&(!only||watch.includes(s)));
+  document.getElementById('rows').innerHTML=list.map(s=>`<tr style="cursor:pointer" onclick="show('${s}')">
+    <td onclick="event.stopPropagation();star('${s}')">${watch.includes(s)?'★':'☆'}</td><td>${s}</td>
+    <td class="mono">₹${fmt(quotes[s].price)}</td><td class="mono ${pnlClass(quotes[s].pct)}">${fmt(quotes[s].pct)}%</td></tr>`).join('')
+    ||'<tr><td colspan="4">No stocks here. Tap ☆ to add to your watchlist.</td></tr>';
+}
+function star(s){watch=watch.includes(s)?watch.filter(x=>x!==s):[...watch,s];try{localStorage.setItem(KEY,JSON.stringify(watch))}catch(e){}draw()}
+async function show(s){
+  const d=await api('/api/market/history?days=90&symbol='+s);
+  document.getElementById('ct').textContent=s+' · 90 days · '+d.source;
+  if(chart)chart.destroy();
+  chart=new Chart(document.getElementById('c'),{type:'line',data:{labels:d.candles.map(x=>String(x.date).slice(0,10)),
+    datasets:[{data:d.candles.map(x=>x.close),borderColor:'#00d4aa',pointRadius:0}]},options:{plugins:{legend:{display:false}}}});
+}
+async function load(){
+  try{quotes=(await api('/api/market/quote?symbols='+ALL)).quotes;draw()}
+  catch(e){document.getElementById('rows').innerHTML='<tr><td colspan="4">Could not load prices.</td></tr>'}
+}
+load();setInterval(load,30000);
+</script>
+{% endblock %}

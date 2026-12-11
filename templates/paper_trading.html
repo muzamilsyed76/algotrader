@@ -1,0 +1,284 @@
+{% extends "base.html" %}
+{% block title %}Paper Trading — AlgoTrader{% endblock %}
+{% block page_title %}Paper Trading{% endblock %}
+
+{% block content %}
+<div class="pt">
+
+<div class="grid g4 mb-1">
+  <div class="metric">
+    <div class="metric-label">VIRTUAL CASH</div>
+    <div class="metric-value" id="pt-cash">₹1,00,000</div>
+    <div class="metric-sub" style="color:var(--muted)">Available funds</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">OPEN ORDERS</div>
+    <div class="metric-value" id="pt-open">0</div>
+    <div class="metric-sub" style="color:var(--muted)">Active positions</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">REALISED P&amp;L</div>
+    <div class="metric-value" id="pt-rpnl">₹0.00</div>
+    <div class="metric-sub" style="color:var(--muted)">Closed trades</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">TOTAL ORDERS</div>
+    <div class="metric-value" id="pt-total">0</div>
+    <div class="metric-sub" style="color:var(--muted)">All time</div>
+  </div>
+</div>
+
+<div class="grid g25">
+  <!-- Order Form -->
+  <div class="card">
+    <div class="card-title">Place Paper Order</div>
+    <div id="order-alert" style="display:none" class="alert"></div>
+
+    <div class="form-group">
+      <label class="form-label">Symbol</label>
+      <select class="form-select" id="o-symbol" onchange="fetchLTP()">
+        <optgroup label="Indices">
+          <option>NIFTY50</option><option>BANKNIFTY</option><option>SENSEX</option>
+        </optgroup>
+        <optgroup label="Large Cap">
+          <option>RELIANCE</option><option>TCS</option><option>INFY</option>
+          <option>HDFCBANK</option><option>ICICIBANK</option><option>SBIN</option>
+          <option>WIPRO</option><option>HINDUNILVR</option><option>KOTAKBANK</option>
+          <option>AXISBANK</option><option>LT</option><option>MARUTI</option>
+          <option>SUNPHARMA</option><option>ONGC</option>
+        </optgroup>
+        <optgroup label="Mid Cap / Growth">
+          <option>BAJFINANCE</option><option>TATAMOTORS</option><option>ADANIENT</option>
+        </optgroup>
+      </select>
+    </div>
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:1rem;font-family:var(--mono);font-size:12px;">
+      <span style="color:var(--muted)">LTP: </span>
+      <span id="ltp-display" style="color:var(--accent);font-size:14px;font-weight:500">—</span>
+      <span id="ltp-change" style="color:var(--muted);margin-left:8px">—</span>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Order Side</label>
+      <div style="display:flex;gap:8px">
+        <button id="btn-buy"  onclick="setSide('BUY')"  class="btn btn-accent" style="flex:1">BUY</button>
+        <button id="btn-sell" onclick="setSide('SELL')" class="btn" style="flex:1;background:var(--red-dim);color:var(--red);border-color:var(--red-border)">SELL</button>
+      </div>
+    </div>
+    <input type="hidden" id="o-side" value="BUY">
+
+    <div class="form-group">
+      <label class="form-label">Quantity (lots/shares)</label>
+      <input class="form-input" type="number" id="o-qty" value="1" min="1" oninput="calcOrder()" />
+    </div>
+    <input type="hidden" id="o-price" value="0">
+    <div class="form-group">
+      <label class="form-label">Product</label>
+      <select class="form-select" id="o-product">
+        <option value="MIS">MIS (Intraday)</option>
+        <option value="CNC">CNC (Delivery)</option>
+        <option value="NRML">NRML (F&O)</option>
+      </select>
+    </div>
+
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:1rem;font-size:12px;">
+      <div class="flex-between"><span style="color:var(--muted)">Order Value</span><span class="mono" id="calc-val">—</span></div>
+      <div class="flex-between" style="margin-top:5px"><span style="color:var(--muted)">Available Cash</span><span class="mono" id="calc-cash">—</span></div>
+    </div>
+
+    <button class="btn btn-accent" style="width:100%" onclick="placeOrder()">Place Order at Market Price →</button>
+
+  </div>
+
+  <!-- Orders table -->
+  <div style="display:flex;flex-direction:column;gap:1rem">
+    <div class="card">
+      <div class="flex-between mb-1">
+        <div class="card-title" style="margin:0">Order Book</div>
+        <button class="btn btn-sm" onclick="loadOrders()">↺ Refresh</button>
+      </div>
+      <div class="scroll"><table>
+        <thead><tr><th>Time</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Price</th><th>LTP</th><th>P&L</th><th>Status</th><th></th></tr></thead>
+        <tbody id="orders-body">
+          <tr><td colspan="9" style="color:var(--muted);text-align:center;padding:1.5rem">No orders yet</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">P&amp;L Trend (Last 20 closed trades)</div>
+      <canvas id="tradePnlChart" height="120"></canvas>
+    </div>
+  </div>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentSide = 'BUY';
+let currentLTP  = 0;
+let pnlChart;
+
+function setSide(s) {
+  currentSide = s;
+  document.getElementById('o-side').value = s;
+  const buyBtn  = document.getElementById('btn-buy');
+  const sellBtn = document.getElementById('btn-sell');
+  if (s === 'BUY') {
+    buyBtn.className  = 'btn btn-accent';
+    buyBtn.style      = 'flex:1';
+    sellBtn.className = 'btn';
+    sellBtn.style     = 'flex:1;background:transparent;color:var(--text);border-color:var(--border2)';
+  } else {
+    sellBtn.style     = 'flex:1;background:var(--red-dim);color:var(--red);border-color:var(--red-border)';
+    sellBtn.className = 'btn';
+    buyBtn.className  = 'btn';
+    buyBtn.style      = 'flex:1;background:transparent;color:var(--text);border-color:var(--border2)';
+  }
+}
+
+async function fetchLTP() {
+  const sym = document.getElementById('o-symbol').value;
+  const d   = await api('/api/market/quote?symbols=' + sym);
+  const q   = (d.quotes || {})[sym];
+  if (q) {
+    currentLTP = q.price;
+    const sign = q.pct >= 0 ? '+' : '';
+    document.getElementById('ltp-display').textContent = '₹' + fmt(q.price);
+    const chEl = document.getElementById('ltp-change');
+    chEl.textContent = sign + fmt(q.pct, 2) + '%';
+    chEl.className   = q.pct >= 0 ? 'up' : 'down';
+    calcOrder();
+  }
+}
+
+function calcOrder() {
+  const qty   = parseFloat(document.getElementById('o-qty').value) || 0;
+  const price = parseFloat(document.getElementById('o-price').value) || currentLTP || 0;
+  const val   = qty * price;
+  document.getElementById('calc-val').textContent  = '₹' + fmt(val);
+  document.getElementById('calc-cash').textContent = document.getElementById('pt-cash').textContent;
+}
+
+async function placeOrder() {
+  const sym   = document.getElementById('o-symbol').value;
+  const qty   = parseInt(document.getElementById('o-qty').value);
+  const price = parseFloat(document.getElementById('o-price').value) || 0;
+  const side  = currentSide;
+  const prod  = document.getElementById('o-product').value;
+
+  const alertEl = document.getElementById('order-alert');
+  alertEl.style.display = 'none';
+
+  const d = await api('/api/orders/place', {
+    method: 'POST',
+    body: JSON.stringify({ symbol: sym, order_type: side, quantity: qty, price, product: prod })
+  });
+
+  alertEl.style.display = 'block';
+  if (d.success) {
+    alertEl.className   = 'alert alert-success';
+    alertEl.textContent = '✓ ' + d.message;
+    loadOrders();
+    loadSummaryMetrics();
+  } else {
+    alertEl.className   = 'alert alert-error';
+    alertEl.textContent = '✗ ' + d.error;
+  }
+  setTimeout(() => alertEl.style.display = 'none', 4000);
+}
+
+async function cancelOrder(id) {
+  const d = await api('/api/orders/cancel/' + id, { method: 'POST' });
+  if (d.success) loadOrders();
+}
+
+async function killSwitch() {
+  if (!confirm('⚡ Cancel ALL open paper positions?')) return;
+  const d = await api('/api/orders/history');
+  for (const o of (d.orders || [])) {
+    if (o.status === 'OPEN') await api('/api/orders/cancel/' + o.order_id, { method: 'POST' });
+  }
+  loadOrders();
+  loadSummaryMetrics();
+}
+
+async function loadOrders() {
+  const d   = await api('/api/orders/history');
+  const orders = d.orders || [];
+
+  // update metrics
+  const open = orders.filter(o => o.status === 'OPEN').length;
+  const rpnl = orders.filter(o => o.status === 'FILLED').reduce((acc,o) => acc + (o.pnl||0), 0);
+  document.getElementById('pt-open').textContent  = open;
+  document.getElementById('pt-rpnl').textContent  = fmtPnl(rpnl);
+  document.getElementById('pt-rpnl').className    = 'metric-value ' + pnlClass(rpnl);
+  document.getElementById('pt-total').textContent = orders.length;
+  if (d.virtual_cash != null)
+    document.getElementById('pt-cash').textContent = '₹' + fmt(d.virtual_cash);
+
+  const tbody = document.getElementById('orders-body');
+  if (!orders.length) {
+    tbody.innerHTML = '<tr><td colspan="9" style="color:var(--muted);text-align:center;padding:1.5rem">No orders yet</td></tr>';
+    return;
+  }
+
+  let html = '';
+  for (const o of orders) {
+    const sBadge = o.status === 'OPEN'   ? 'badge-info' :
+                   o.status === 'FILLED' ? 'badge-success' : 'badge-warning';
+    const typeBadge = o.order_type === 'BUY' ? 'badge-info' : 'badge-danger';
+    const pnlStr  = o.pnl != null ? fmtPnl(o.pnl) : '—';
+    const pnlCls  = o.pnl != null ? pnlClass(o.pnl) : '';
+    const cancelBtn = o.status === 'OPEN'
+      ? `<button class="btn btn-sm btn-red" onclick="cancelOrder('${o.order_id}')">✕</button>`
+      : '—';
+    html += `
+      <tr>
+        <td class="mono" style="font-size:11px">${o.timestamp.slice(11,16)}</td>
+        <td><strong>${o.symbol}</strong></td>
+        <td><span class="badge ${typeBadge}">${o.order_type}</span></td>
+        <td class="mono">${o.quantity}</td>
+        <td class="mono">₹${fmt(o.price)}</td>
+        <td class="mono">₹${fmt(o.ltp || o.price)}</td>
+        <td class="mono ${pnlCls}">${pnlStr}</td>
+        <td><span class="badge ${sBadge}">${o.status}</span></td>
+        <td>${cancelBtn}</td>
+      </tr>`;
+  }
+  tbody.innerHTML = html;
+
+  // PNL chart for closed trades
+  const closed = orders.filter(o => o.status === 'FILLED').slice(-20);
+  if (closed.length) {
+    const labels = closed.map((_, i) => '#' + (i + 1));
+    const pnls   = closed.map(o => o.pnl || 0);
+    const colors = pnls.map(v => v >= 0 ? 'rgba(0,212,170,0.7)' : 'rgba(255,77,109,0.7)');
+    if (pnlChart) pnlChart.destroy();
+    pnlChart = new Chart(document.getElementById('tradePnlChart').getContext('2d'), {
+      type: 'bar',
+      data: { labels, datasets: [{ data: pnls, backgroundColor: colors, borderRadius: 4 }] },
+      options: {
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#6b7280', font: { size: 10 } } },
+          y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7280', font: { size: 10 }, callback: v => '₹' + v } }
+        }
+      }
+    });
+  }
+}
+
+async function loadSummaryMetrics() {
+  const d = await api('/api/orders/history');
+  if (d.virtual_cash != null) document.getElementById('pt-cash').textContent = '₹' + fmt(d.virtual_cash);
+  calcOrder();
+}
+
+fetchLTP();
+loadOrders();
+setInterval(fetchLTP, 4000);
+setInterval(loadOrders, 6000);
+</script>
+{% endblock %}

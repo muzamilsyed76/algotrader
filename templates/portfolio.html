@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Portfolio — AlgoTrader{% endblock %}
+{% block page_title %}Portfolio{% endblock %}
+
+{% block content %}
+<div class="grid g4 mb-1">
+  <div class="metric">
+    <div class="metric-label">TOTAL VALUE</div>
+    <div class="metric-value" id="p-total">—</div>
+    <div class="metric-sub" style="color:var(--muted)">Equity + Cash</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">INVESTED</div>
+    <div class="metric-value" id="p-invested">—</div>
+    <div class="metric-sub" style="color:var(--muted)">Cost basis</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">UNREALISED P&amp;L</div>
+    <div class="metric-value" id="p-upnl">—</div>
+    <div class="metric-sub" id="p-upnl-pct" style="color:var(--muted)">—</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">HOLDINGS</div>
+    <div class="metric-value" id="p-count">—</div>
+    <div class="metric-sub" style="color:var(--muted)">Instruments</div>
+  </div>
+</div>
+
+<div class="grid g52">
+  <div class="card">
+    <div class="card-title">Holdings</div>
+    <table>
+      <thead>
+        <tr><th>Symbol</th><th>Qty</th><th>Avg Price</th><th>LTP</th><th>Invested</th><th>Current</th><th>P&L</th><th>%</th></tr>
+      </thead>
+      <tbody id="holdings-body">
+        <tr><td colspan="8" style="color:var(--muted);text-align:center;padding:1.5rem">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:1rem">
+    <div class="card">
+      <div class="card-title">Allocation</div>
+      <canvas id="allocChart" height="180"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title">P&amp;L Breakdown</div>
+      <canvas id="pnlChart" height="120"></canvas>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allocChart, pnlChart;
+
+async function loadPortfolio() {
+  const d = await api('/api/portfolio/holdings');
+  const s = await api('/api/portfolio/summary');
+
+  document.getElementById('p-total').textContent    = '₹' + fmt(s.portfolio_value);
+  document.getElementById('p-invested').textContent = '₹' + fmt(s.invested);
+  document.getElementById('p-count').textContent    = d.holdings.length;
+
+  const upnlEl  = document.getElementById('p-upnl');
+  const upnlPct = document.getElementById('p-upnl-pct');
+  upnlEl.textContent  = fmtPnl(d.total_pnl);
+  upnlEl.className    = 'metric-value ' + pnlClass(d.total_pnl);
+  const pct = d.total_invested ? ((d.total_pnl / d.total_invested)*100).toFixed(2) : 0;
+  upnlPct.textContent = (pct >= 0 ? '+' : '') + pct + '% return';
+  upnlPct.className   = pnlClass(d.total_pnl);
+
+  // Table
+  const tbody = document.getElementById('holdings-body');
+  tbody.innerHTML = '';
+  for (const h of d.holdings) {
+    const cls  = pnlClass(h.pnl);
+    const pctH = h.pnl_pct >= 0 ? '+' + h.pnl_pct : h.pnl_pct;
+    tbody.innerHTML += `
+      <tr>
+        <td><strong>${h.symbol}</strong></td>
+        <td class="mono">${h.qty}</td>
+        <td class="mono">₹${fmt(h.avg_price)}</td>
+        <td class="mono">₹${fmt(h.ltp)}</td>
+        <td class="mono">₹${fmt(h.invested)}</td>
+        <td class="mono">₹${fmt(h.current)}</td>
+        <td class="mono ${cls}">${fmtPnl(h.pnl)}</td>
+        <td class="mono ${cls}">${pctH}%</td>
+      </tr>`;
+  }
+
+  // Allocation doughnut
+  const labels = d.holdings.map(h => h.symbol);
+  const values = d.holdings.map(h => h.current);
+  const COLORS  = ['#00d4aa','#60a5fa','#f59e0b','#ff4d6d','#a78bfa'];
+
+  if (allocChart) allocChart.destroy();
+  allocChart = new Chart(document.getElementById('allocChart').getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{ data: values, backgroundColor: COLORS, borderWidth: 0 }]
+    },
+    options: {
+      plugins: { legend: { labels: { color: '#9ca3af', font: { size: 11 }, boxWidth: 10 } } },
+      cutout: '60%'
+    }
+  });
+
+  // PNL bar
+  const pnls = d.holdings.map(h => h.pnl);
+  const barColors = pnls.map(v => v >= 0 ? 'rgba(0,212,170,0.7)' : 'rgba(255,77,109,0.7)');
+  if (pnlChart) pnlChart.destroy();
+  pnlChart = new Chart(document.getElementById('pnlChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ data: pnls, backgroundColor: barColors, borderRadius: 4 }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#6b7280', font: { size: 11 } } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7280', font: { size: 11 }, callback: v => '₹' + v } }
+      }
+    }
+  });
+}
+
+loadPortfolio();
+setInterval(loadPortfolio, 6000);
+</script>
+{% endblock %}

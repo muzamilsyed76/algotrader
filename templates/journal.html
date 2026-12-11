@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Trade Journal — AlgoTrader{% endblock %}
+{% block page_title %}Trade Journal{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="flex-center gap-sm mb1" style="flex-wrap:wrap">
+    <input class="form-input" style="width:160px" id="sym" placeholder="Stock" oninput="draw()">
+    <input class="form-input" style="width:160px" type="date" id="from" onchange="draw()">
+    <input class="form-input" style="width:160px" type="date" id="to" onchange="draw()">
+    <button class="btn btn-primary" onclick="csv()">Download CSV</button>
+  </div>
+  <div style="overflow-x:auto"><table><thead><tr><th>Date (UTC)</th><th>Stock</th><th>Side</th><th>Qty</th><th>Price</th><th>Status</th><th>Note</th></tr></thead>
+  <tbody id="rows"></tbody></table></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let all=[];
+const val=id=>document.getElementById(id).value;
+function filtered(){
+  return all.filter(o=>o.symbol.includes(val('sym').toUpperCase())&&(!val('from')||o.timestamp.slice(0,10)>=val('from'))&&(!val('to')||o.timestamp.slice(0,10)<=val('to')));
+}
+function draw(){
+  const body=document.getElementById('rows');body.innerHTML='';
+  for(const o of filtered()){
+    const tr=body.insertRow();
+    for(const v of [o.timestamp,o.symbol,o.order_type,o.quantity,'₹'+fmt(o.price),o.status])tr.insertCell().textContent=v;
+    const i=document.createElement('input');i.className='form-input';i.value=o.note;i.maxLength=300;i.placeholder='Why this trade?';
+    i.onchange=async()=>{o.note=i.value;const d=await api('/api/journal/note',{method:'POST',body:JSON.stringify({order_id:o.order_id,note:i.value})});i.style.borderColor=d.success?'#00d4aa':'#f43f5e'};
+    tr.insertCell().appendChild(i);
+  }
+  if(!body.rows.length)body.innerHTML='<tr><td colspan="7">No trades yet. Place one in Paper Trading.</td></tr>';
+}
+function csv(){
+  const cell=v=>{let s=String(v);if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+  const keys=['timestamp','symbol','order_type','quantity','price','status','note'];
+  const text=[keys.join(','),...filtered().map(o=>keys.map(k=>cell(o[k])).join(','))].join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download='trades.csv';a.click();
+}
+api('/api/journal').then(d=>{all=d.trades;draw()});
+</script>
+{% endblock %}

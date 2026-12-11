@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="csrf-token" content="{{ session.csrf }}"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>{% block title %}AlgoTrader{% endblock %}</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#0a0b0d;--s1:#111318;--s2:#181c24;--bd:rgba(255,255,255,0.07);--bd2:rgba(255,255,255,0.13);
+  --tx:#e2e8f0;--m1:#64748b;--m2:#94a3b8;
+  --gn:#00d4aa;--gd:rgba(0,212,170,0.12);--gb:rgba(0,212,170,0.3);
+  --rd:#f43f5e;--rdd:rgba(244,63,94,0.12);--rdb:rgba(244,63,94,0.3);
+  --am:#f59e0b;--amd:rgba(245,158,11,0.12);
+  --bl:#38bdf8;--bld:rgba(56,189,248,0.12);
+  --pu:#a78bfa;
+  --sw:220px;--muted:var(--m1);--surface2:var(--s2);--border:var(--bd);--border2:var(--bd2);--accent:var(--gn);--text:var(--tx);--red:var(--rd);--red-dim:var(--rdd);--red-border:var(--rdb);--mono:'DM Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font-family:'DM Sans',sans-serif;display:flex;min-height:100vh;font-size:14px}
+
+.sidebar{width:var(--sw);background:var(--s1);border-right:1px solid var(--bd);display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:100;overflow-y:auto}
+.sb-brand{padding:1.25rem 1.25rem 1rem;border-bottom:1px solid var(--bd);flex-shrink:0}
+.sb-logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1.1rem;letter-spacing:-.5px;color:var(--tx)}
+.sb-logo span{color:var(--gn)}
+.sb-sub{font-family:var(--mono);font-size:9px;color:var(--m1);letter-spacing:1px;text-transform:uppercase;margin-top:2px}
+.nav{padding:.5rem 0;flex:1}
+.nav-sec{font-family:var(--mono);font-size:9px;color:var(--m1);letter-spacing:1.5px;text-transform:uppercase;padding:.75rem 1.25rem .25rem}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 1.25rem;color:var(--m2);font-size:13px;text-decoration:none;cursor:pointer;border-left:2px solid transparent;transition:all .15s}
+.nav-item:hover{color:var(--tx);background:rgba(255,255,255,0.04)}
+.nav-item.active{color:var(--gn);background:var(--gd);border-left-color:var(--gn);font-weight:500}
+.nav-item .ic{width:15px;font-size:14px;flex-shrink:0;text-align:center}
+.sb-footer{padding:1rem 1.25rem;border-top:1px solid var(--bd);flex-shrink:0}
+.sb-user{font-size:13px;color:var(--m2);font-weight:500;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-email{font-size:11px;color:var(--m1);margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:9px;font-weight:600;letter-spacing:.5px}
+.pill-am{background:var(--amd);color:var(--am);border:1px solid rgba(245,158,11,.3)}
+.pill-gn{background:var(--gd);color:var(--gn);border:1px solid var(--gb)}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex-shrink:0}
+
+.main{margin-left:var(--sw);flex:1;display:flex;flex-direction:column;min-height:100vh;min-width:0}
+.topbar{padding:1rem 1.75rem;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;background:var(--s1);position:sticky;top:0;z-index:50}
+.topbar-title{font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700}
+.topbar-r{display:flex;align-items:center;gap:12px}
+.content{padding:1.75rem;flex:1}
+
+/* Cards & grids */
+.grid{display:grid;gap:1rem}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g52{grid-template-columns:5fr 2fr}
+.g25{grid-template-columns:2fr 5fr}
+.mb1{margin-bottom:1rem}
+
+.card{background:var(--s1);border:1px solid var(--bd);border-radius:12px;padding:1.25rem}
+.card-title{font-family:'Syne',sans-serif;font-size:11px;font-weight:700;color:var(--m2);letter-spacing:.5px;text-transform:uppercase;margin-bottom:1rem}
+
+.metric{background:var(--s2);border:1px solid var(--bd);border-radius:10px;padding:1rem}
+.metric-label{font-size:10px;font-family:var(--mono);color:var(--m1);letter-spacing:.5px;margin-bottom:5px;text-transform:uppercase}
+.metric-value{font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:700;color:var(--tx);line-height:1}
+.metric-sub{font-size:11px;color:var(--m1);margin-top:4px}
+
+.up{color:var(--gn)!important}.down{color:var(--rd)!important}.neu{color:var(--m2)!important}
+
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600}
+.badge-success{background:var(--gd);color:var(--gn);border:1px solid var(--gb)}
+.badge-danger{background:var(--rdd);color:var(--rd);border:1px solid var(--rdb)}
+.badge-warning{background:var(--amd);color:var(--am);border:1px solid rgba(245,158,11,.3)}
+.badge-info{background:var(--bld);color:var(--bl);border:1px solid rgba(56,189,248,.3)}
+.badge-purple{background:rgba(167,139,250,.12);color:var(--pu);border:1px solid rgba(167,139,250,.3)}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{font-family:var(--mono);font-size:9px;color:var(--m1);letter-spacing:1px;text-transform:uppercase;padding:7px 10px;border-bottom:1px solid var(--bd);text-align:left;font-weight:400}
+tbody td{padding:10px;border-bottom:1px solid var(--bd);color:var(--tx);vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:rgba(255,255,255,0.02)}
+
+.btn{padding:8px 16px;border-radius:8px;border:1px solid var(--bd2);background:transparent;color:var(--tx);font-size:13px;cursor:pointer;font-weight:500;transition:all .15s}
+.btn:hover{background:rgba(255,255,255,0.06)}
+.btn-primary{background:var(--gn);color:#0a0b0d;border-color:var(--gn);font-weight:700}
+.btn-primary:hover{opacity:.88;background:var(--gn)}
+.btn-danger{background:var(--rdd);color:var(--rd);border-color:var(--rdb)}
+.btn-sm{padding:5px 10px;font-size:11px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+.form-group{margin-bottom:1rem}
+.form-label{display:block;font-family:var(--mono);font-size:10px;color:var(--m1);letter-spacing:.5px;margin-bottom:5px;text-transform:uppercase}
+.form-input,.form-select{width:100%;padding:9px 12px;background:rgba(255,255,255,0.04);border:1px solid var(--bd2);border-radius:8px;color:var(--tx);font-family:'DM Sans',sans-serif;font-size:13px;transition:border-color .2s}
+.form-input:focus,.form-select:focus{outline:none;border-color:var(--gn);background:var(--gd)}
+.form-select{cursor:pointer}
+option,optgroup{background:#181c24}
+
+.alert{padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:1rem}
+.alert-success{background:var(--gd);color:var(--gn);border:1px solid var(--gb)}
+.alert-error{background:var(--rdd);color:var(--rd);border:1px solid var(--rdb)}
+.alert-info{background:var(--bld);color:var(--bl);border:1px solid rgba(56,189,248,.3)}
+.alert-warn{background:var(--amd);color:var(--am);border:1px solid rgba(245,158,11,.3)}
+
+.divider{border:none;border-top:1px solid var(--bd);margin:1rem 0}
+.flex-between{display:flex;justify-content:space-between;align-items:center}
+.flex-center{display:flex;align-items:center}
+.gap-sm{gap:8px}.gap-md{gap:1rem}
+.mb-1{margin-bottom:1rem}
+.mono{font-family:var(--mono)}
+canvas{max-height:240px}
+.btn-accent{background:var(--gn);color:#0a0b0d;border-color:var(--gn);font-weight:700}
+.btn-accent:hover{background:var(--gn);opacity:.88}
+.pt .card,.pt .metric{padding:.85rem}.pt .form-group{margin-bottom:.6rem}
+.pt .g25{grid-template-columns:300px 1fr;align-items:start}
+.scroll{max-height:300px;overflow:auto}.scroll td,.scroll th{padding:6px 8px}
+@media(max-width:900px){.pt .g25{grid-template-columns:1fr}}
+.grid>*{min-width:0}
+</style>
+{% block extra_head %}{% endblock %}
+</head>
+<body>
+
+<nav class="sidebar">
+  <div class="sb-brand">
+    <div class="sb-logo">Algo<span>Trader</span></div>
+    <div class="sb-sub">Trading Platform</div>
+  </div>
+  <div class="nav">
+    <div class="nav-sec">Menu</div>
+    <a class="nav-item {% if request.endpoint=='home' %}active{% endif %}" href="/home"><span class="ic">⌂</span> Home</a>
+    <a class="nav-item {% if request.endpoint=='dashboard' %}active{% endif %}" href="/dashboard"><span class="ic">◉</span> Dashboard</a>
+    <a class="nav-item {% if request.endpoint=='portfolio' %}active{% endif %}" href="/portfolio"><span class="ic">◫</span> Portfolio</a>
+    <a class="nav-item {% if request.endpoint=='wallet' %}active{% endif %}" href="/wallet"><span class="ic">◈</span> Wallet</a>
+    <a class="nav-item {% if request.endpoint=='market' %}active{% endif %}" href="/market"><span class="ic">≋</span> Market Watch</a>
+    <div class="nav-sec">Trading</div>
+    <a class="nav-item {% if request.endpoint=='journal' %}active{% endif %}" href="/journal"><span class="ic">▤</span> Trade Journal</a>
+    <a class="nav-item {% if request.endpoint=='paper_trading' %}active{% endif %}" href="/paper-trading"><span class="ic">◷</span> Paper Trading</a>
+    <a class="nav-item {% if request.endpoint=='backtest' %}active{% endif %}" href="/backtest"><span class="ic">▣</span> Backtesting</a>
+    <div class="nav-sec">Settings</div>
+    <a class="nav-item {% if request.endpoint=='broker_connect' %}active{% endif %}" href="/broker-connect"><span class="ic">⚡</span> Broker Connect</a>
+    <a class="nav-item {% if request.endpoint=='settings' %}active{% endif %}" href="/settings"><span class="ic">⚙</span> Settings</a>
+    <a class="nav-item {% if request.endpoint=='help_page' %}active{% endif %}" href="/help"><span class="ic">?</span> Help</a>
+    <a class="nav-item" href="/logout"><span class="ic">←</span> Sign Out</a>
+  </div>
+  <div class="sb-footer">
+    <div class="sb-user">{{ user.full_name or user.username }}</div>
+    <div class="sb-email">@{{ user.username }}</div>
+    <div id="sb-pill" class="pill pill-am"><span class="dot" style="background:var(--am)"></span> PAPER MODE</div>
+  </div>
+</nav>
+
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-title">{% block page_title %}{% endblock %}</div>
+    <div class="topbar-r">
+      <span id="tb-broker" class="mono" style="font-size:11px;color:var(--m1)">● Simulator</span>
+      <span id="tb-time"   class="mono" style="font-size:12px;color:var(--m1)"></span>
+    </div>
+  </div>
+  <div class="content">
+    {% block content %}{% endblock %}
+  </div>
+</div>
+
+<script>
+// Clock
+function clk(){const e=document.getElementById('tb-time');if(e)e.textContent=new Date().toLocaleTimeString('en-IN',{hour12:false})}
+setInterval(clk,1000);clk();
+
+// Broker status poll
+async function pollBroker(){
+  try{
+    const r=await fetch('/api/broker/status');const d=await r.json();
+    const pill=document.getElementById('sb-pill');
+    const tb=document.getElementById('tb-broker');
+    if(d.connected&&d.mode==='live'){
+      if(pill){pill.className='pill pill-gn';pill.innerHTML='<span class="dot" style="background:var(--gn)"></span> LIVE · '+d.broker.toUpperCase()}
+      if(tb)tb.textContent='● '+d.broker+' LIVE';
+    }else{
+      const lbl=d.connected?d.broker+' (paper)':'Simulator';
+      if(pill){pill.className='pill pill-am';pill.innerHTML='<span class="dot" style="background:var(--am)"></span> '+lbl.toUpperCase()}
+      if(tb)tb.textContent='● '+lbl;
+    }
+  }catch(e){}
+}
+pollBroker();setInterval(pollBroker,10000);
+
+// Helpers
+async function api(url,opts={}){const r=await fetch(url,{headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},...opts});return r.json()}
+function fmt(n,d=2){return Number(n).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function fmtPnl(n){const v=Number(n);return(v>=0?'+₹':'-₹')+Math.abs(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function pnlClass(n){return Number(n)>=0?'up':'down'}
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

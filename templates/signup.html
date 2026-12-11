@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>AlgoTrader — Create Account</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Mono:wght@400&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0b0d;--surf:#111318;--bd:rgba(255,255,255,0.07);--tx:#e8eaf0;--mt:#6b7280;--ac:#00d4aa;--acd:rgba(0,212,170,0.12);--rd:#f43f5e;--rdd:rgba(244,63,94,0.12)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem 1rem}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,170,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,170,0.025) 1px,transparent 1px);background-size:48px 48px;pointer-events:none}
+.wrap{width:100%;max-width:420px;position:relative;z-index:1}
+.brand{text-align:center;margin-bottom:2rem}
+.logo{font-family:'Syne',sans-serif;font-size:2rem;font-weight:800;letter-spacing:-1px}.logo span{color:var(--ac)}
+.sub{font-family:'DM Mono',monospace;font-size:10px;color:var(--mt);letter-spacing:2px;text-transform:uppercase;margin-top:4px}
+.card{background:var(--surf);border:1px solid var(--bd);border-radius:16px;padding:2rem}
+.ctitle{font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700;margin-bottom:.5rem}
+.csub{font-size:13px;color:var(--mt);margin-bottom:1.5rem}
+.fg{margin-bottom:1rem}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fl{display:block;font-size:11px;font-family:'DM Mono',monospace;color:var(--mt);letter-spacing:.5px;margin-bottom:5px}
+.fi{width:100%;padding:11px 14px;background:rgba(255,255,255,0.04);border:1px solid var(--bd);border-radius:8px;color:var(--tx);font-size:14px;transition:border-color .2s}
+.fi:focus{outline:none;border-color:var(--ac);background:var(--acd)}
+.btn{width:100%;padding:12px;background:var(--ac);border:none;border-radius:8px;color:#0a0b0d;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;cursor:pointer;margin-top:.5rem;transition:opacity .2s}
+.btn:hover{opacity:.88}
+.err{background:var(--rdd);border:1px solid rgba(244,63,94,.3);border-radius:8px;padding:10px 14px;font-size:13px;color:var(--rd);margin-bottom:1rem}
+.perks{background:rgba(0,212,170,0.07);border:1px solid rgba(0,212,170,0.2);border-radius:10px;padding:1rem;margin-bottom:1.5rem}
+.perk-title{font-size:12px;font-weight:600;color:var(--ac);margin-bottom:8px}
+.perk{font-size:12px;color:#9ca3af;padding:3px 0;display:flex;align-items:center;gap:8px}
+.perk::before{content:'✓';color:var(--ac);font-weight:700;flex-shrink:0}
+.foot{text-align:center;margin-top:1.25rem;font-size:13px;color:var(--mt)}
+.foot a{color:var(--ac);text-decoration:none}.foot a:hover{text-decoration:underline}
+.hint{font-size:11px;color:var(--mt);margin-top:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <div class="logo">Algo<span>Trader</span></div>
+    <div class="sub">Algorithmic Trading Platform</div>
+  </div>
+  <div class="card">
+    <div class="ctitle">Create your account</div>
+    <div class="csub">Free forever — no credit card required</div>
+
+    <div class="perks">
+      <div class="perk-title">What you get for free</div>
+      <div class="perk">₹1,00,000 virtual paper trading funds</div>
+      <div class="perk">Live NSE prices for 20 instruments</div>
+      <div class="perk">Full backtesting engine (4 strategies)</div>
+      <div class="perk">Portfolio tracking with P&L analytics</div>
+    </div>
+
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf }}">
+      <div class="fg"><label class="fl">Full Name</label>
+        <input class="fi" name="full_name" type="text" placeholder="Your full name" autocomplete="name"></div>
+      <div class="row2">
+        <div class="fg"><label class="fl">Username</label>
+          <input class="fi" name="username" type="text" placeholder="e.g. trader01" autocomplete="username">
+          <div class="hint">Min 3 characters</div></div>
+        <div class="fg"><label class="fl">Email</label>
+          <input class="fi" name="email" type="email" placeholder="you@email.com" autocomplete="email"></div>
+      </div>
+      <div class="row2">
+        <div class="fg"><label class="fl">Password</label>
+          <input class="fi" name="password" type="password" placeholder="Min 6 characters" autocomplete="new-password">
+        </div>
+        <div class="fg"><label class="fl">Confirm Password</label>
+          <input class="fi" name="confirm_password" type="password" placeholder="Repeat password" autocomplete="new-password">
+        </div>
+      </div>
+      <button class="btn" type="submit">Create Account →</button>
+    </form>
+    <div class="foot" style="margin-top:1rem">Already have an account? <a href="/">Sign in</a></div>
+  </div>
+</div>
+</body>
+</html>

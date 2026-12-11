@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Help — AlgoTrader{% endblock %}
+{% block page_title %}Help & Documentation{% endblock %}
+{% block content %}
+
+<div style="max-width:900px">
+
+<!-- Search bar -->
+<div class="card" style="margin-bottom:1.5rem">
+  <input class="form-input" id="help-search" placeholder="Search help topics… e.g. 'how to backtest', 'connect zerodha', 'paper trading'" oninput="searchHelp()" style="font-size:14px">
+</div>
+
+<!-- Topics -->
+<div id="help-content">
+
+  <div class="help-section" data-tags="getting started account signup login">
+    <div class="card" style="margin-bottom:1rem">
+      <div style="font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:8px"><span style="font-size:1.2rem">⌂</span> Getting Started</div>
+      <div style="font-size:13px;color:var(--m2);line-height:1.9">
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">1. Create your account</strong> — Go to the Sign Up page, enter your name, username, email and password. You get ₹1,00,000 virtual funds instantly on signup.</p>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">2. Explore the dashboard</strong> — After login you land on the Home page. Use the sidebar to navigate to Dashboard, Portfolio, Wallet, Paper Trading, and Backtesting.</p>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">3. Try paper trading</strong> — Go to Paper Trading, select a stock, choose BUY or SELL, enter quantity and click Place Order. Your virtual wallet is debited automatically.</p>
+        <p><strong style="color:var(--tx)">4. Run your first backtest</strong> — Go to Backtesting, pick a stock and strategy, set the period and click Run Backtest to see simulated performance.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="help-section" data-tags="paper trading order buy sell cancel kill switch virtual funds">
+    <div class="card" style="margin-bottom:1rem">
+      <div style="font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:8px"><span style="font-size:1.2rem">◷</span> Paper Trading</div>
+      <div style="font-size:13px;color:var(--m2);line-height:1.9">
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">What is paper trading?</strong> — Paper trading lets you practice buying and selling stocks using virtual money. No real money is ever used. It's perfect for testing strategies risk-free.</p>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">Place a BUY order</strong> — Select symbol → click BUY (green) → enter quantity → set price (0 = market price) → click Place Order. Your virtual cash is deducted.</p>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">Place a SELL order</strong> — Select symbol → click SELL (red) → enter quantity and price → click Place Order. Your virtual cash is credited.</p>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">Cancel an order</strong> — In the Order Book table, click the ✕ button next to any OPEN order. The funds are returned to your wallet.</p>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">Kill Switch</strong> — Clicking Kill Switch closes ALL open positions instantly. Use this in emergency to stop all trading immediately.</p>
+        <p><strong style="color:var(--tx)">Product types</strong> — MIS (Intraday) and CNC (Delivery/Long-term). For paper trading both work the same way.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="help-section" data-tags="backtest backtesting ema rsi macd strategy cagr sharpe drawdown win rate">
+    <div class="card" style="margin-bottom:1rem">
+      <div style="font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:8px"><span style="font-size:1.2rem">▣</span> Backtesting</div>
+      <div style="font-size:13px;color:var(--m2);line-height:1.9">
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">What is backtesting?</strong> — Backtesting simulates how a trading strategy would have performed on past historical data. It doesn't guarantee future results but helps validate your logic.</p>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">EMA Crossover strategy</strong> — Buys when the fast EMA crosses above the slow EMA (uptrend signal). Sells when it crosses back below. Classic trend-following strategy.</p>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">RSI Threshold strategy</strong> — Buys when RSI falls below 30 (oversold = potential reversal up). Sells when RSI rises above 70 (overbought = potential reversal down).</p>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">MACD Signal strategy</strong> — Buys when the MACD line crosses above the signal line (bullish momentum). Sells on the opposite crossover.</p>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">Combined strategy</strong> — All three indicators must agree before entering a trade. Most conservative but highest quality signals.</p>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">Understanding metrics:</strong></p>
+        <div style="background:var(--s2);border-radius:8px;padding:1rem;margin-bottom:.5rem">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
+            <div><strong style="color:var(--tx)">CAGR</strong> — Compound Annual Growth Rate. Higher = better long-term returns.</div>
+            <div><strong style="color:var(--tx)">Win Rate</strong> — % of trades that were profitable. Above 50% is good.</div>
+            <div><strong style="color:var(--tx)">Profit Factor</strong> — Gross profit ÷ Gross loss. Above 1.5 is strong.</div>
+            <div><strong style="color:var(--tx)">Sharpe Ratio</strong> — Risk-adjusted return. Above 1.0 is acceptable, 2.0+ is excellent.</div>
+            <div><strong style="color:var(--tx)">Max Drawdown</strong> — Biggest peak-to-trough loss. Lower is safer.</div>
+            <div><strong style="color:var(--tx)">Final Capital</strong> — What your ₹1,00,000 grew to (or shrank to).</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="help-section" data-tags="wallet deposit withdraw funds virtual money balance">
+    <div class="card" style="margin-bottom:1rem">
+      <div style="font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:8px"><span style="font-size:1.2rem">◈</span> Wallet</div>
+      <div style="font-size:13px;color:var(--m2);line-height:1.9">
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">Starting balance</strong> — Every new account starts with ₹1,00,000 virtual paper trading funds automatically.</p>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">Deposit more funds</strong> — Go to Wallet → enter an amount → click Deposit. You can add up to ₹5,00,000 per transaction. These are virtual funds only.</p>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">Withdraw funds</strong> — Go to Wallet → enter amount → click Withdraw. Withdrawn funds are removed from your virtual balance.</p>
+        <p><strong style="color:var(--tx)">Transaction history</strong> — Every deposit, withdrawal and trade is recorded in your transaction log with a timestamp and running balance.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="help-section" data-tags="broker zerodha upstox api connect live websocket kiteconnect">
+    <div class="card" style="margin-bottom:1rem">
+      <div style="font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:8px"><span style="font-size:1.2rem">⚡</span> Broker Connect</div>
+      <div style="font-size:13px;color:var(--m2);line-height:1.9">
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">Data sources (priority order):</strong><br>
+          1. Zerodha KiteConnect WebSocket — real-time tick data<br>
+          2. Upstox WebSocket — real-time tick data<br>
+          3. yfinance FREE API — 15-minute delayed NSE prices<br>
+          4. Built-in simulator — always available as fallback</p>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">Connect Zerodha:</strong><br>
+          1. Install: <code style="background:var(--s2);padding:2px 6px;border-radius:4px;color:var(--gn)">pip install kiteconnect</code><br>
+          2. Create app at developers.kite.trade → copy API Key + Secret<br>
+          3. In app: Broker Connect → Zerodha → paste credentials → Connect<br>
+          4. Click the OAuth URL → login → paste request_token as Secret</p>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">Connect Upstox:</strong><br>
+          1. Install: <code style="background:var(--s2);padding:2px 6px;border-radius:4px;color:var(--gn)">pip install upstox-python-sdk</code><br>
+          2. Create app at upstox.com/developer → complete OAuth<br>
+          3. In app: Broker Connect → Upstox → API Key + Access Token → Connect</p>
+        <p><strong style="color:var(--tx)">Get free real prices without a broker:</strong><br>
+          Install: <code style="background:var(--s2);padding:2px 6px;border-radius:4px;color:var(--gn)">pip install yfinance</code> — No account needed. App detects it automatically.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="help-section" data-tags="database sqlite postgresql install run setup">
+    <div class="card" style="margin-bottom:1rem">
+      <div style="font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:8px"><span style="font-size:1.2rem">⚙</span> Setup & Technical</div>
+      <div style="font-size:13px;color:var(--m2);line-height:1.9">
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">Install and run:</strong></p>
+        <div style="background:var(--s2);border-radius:8px;padding:1rem;font-family:monospace;font-size:12px;color:var(--gn);line-height:2;margin-bottom:.75rem">
+          pip install -r requirements.txt<br>
+          python app.py<br>
+          # Open: http://localhost:5000
+        </div>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">Database</strong> — Uses SQLite by default (file: algotrader.db). All users, wallets, orders and activity logs are stored automatically. No setup needed.</p>
+        <p style="margin-bottom:.75rem"><strong style="color:var(--tx)">Switch to PostgreSQL</strong> — Set environment variable: <code style="background:var(--s2);padding:2px 6px;border-radius:4px;color:var(--gn)">DATABASE_URL=postgresql://user:pass@host/dbname</code></p>
+        <p><strong style="color:var(--tx)">Requirements:</strong> Python 3.10+, Flask, Flask-Session, yfinance (optional), kiteconnect or upstox-python-sdk (optional for live trading)</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="help-section" data-tags="faq questions answers common problems">
+    <div class="card" style="margin:0">
+      <div style="font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:8px"><span style="font-size:1.2rem">?</span> FAQ</div>
+      <div id="faq-list">
+        {% set faqs = [
+          ("Why are prices updating automatically?", "The app polls the market data API every 5 seconds. If yfinance is installed it gets real NSE prices. Otherwise the built-in simulator generates realistic price movement."),
+          ("Can I lose real money here?", "No. This app only uses virtual paper trading funds. No real broker accounts are touched unless you explicitly connect one and manually switch to live mode."),
+          ("Why does my balance go down when I buy?", "When you place a BUY paper order, the order value (price × quantity) is deducted from your virtual wallet. When you SELL, the proceeds are credited back."),
+          ("How is the backtest data generated?", "If yfinance is installed, it uses real NSE historical prices. Without it, a realistic synthetic price series is generated using a random walk model calibrated to each stock's base price."),
+          ("What is Kill Switch?", "Kill Switch cancels all your open paper orders instantly. It's an emergency stop button. The virtual funds from cancelled buy orders are returned to your wallet."),
+          ("Can I save multiple strategies?", "Yes — in the Backtesting page, after configuring a strategy, it saves automatically each time you run a backtest. Go to Settings to view your history."),
+          ("Why can't I connect to the broker API in the browser preview?", "The live chat preview runs in a sandboxed iframe that blocks all external network calls. On your own computer running the Flask app, all APIs connect normally."),
+          ("How do I change my password?", "Go to Settings → Change Password section → enter new password → confirm → click Save Changes."),
+        ] %}
+        {% for q, a in faqs %}
+        <div class="faq-item" style="border-bottom:1px solid var(--bd);padding-bottom:.75rem;margin-bottom:.75rem">
+          <div style="font-weight:500;color:var(--tx);margin-bottom:.35rem;cursor:pointer;display:flex;justify-content:space-between;align-items:center" onclick="toggleFaq(this)">
+            <span>{{ q }}</span><span style="color:var(--gn);font-size:12px">+</span>
+          </div>
+          <div class="faq-ans" style="display:none;font-size:13px;color:var(--m2);line-height:1.7">{{ a }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+</div><!-- help-content -->
+</div><!-- max-width -->
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleFaq(el){
+  const ans=el.nextElementSibling;
+  const icon=el.querySelector('span:last-child');
+  const open=ans.style.display==='block';
+  ans.style.display=open?'none':'block';
+  icon.textContent=open?'+':'−';
+}
+function searchHelp(){
+  const q=document.getElementById('help-search').value.toLowerCase();
+  document.querySelectorAll('.help-section').forEach(s=>{
+    const tags=s.getAttribute('data-tags')||'';
+    const text=s.innerText.toLowerCase();
+    s.style.display=(!q||text.includes(q)||tags.includes(q))?'block':'none';
+  });
+}
+</script>
+{% endblock %}

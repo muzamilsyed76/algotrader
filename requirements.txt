@@ -1,0 +1,8 @@
+Flask==3.0.3
+Flask-Session==0.8.0
+yfinance==0.2.40
+gunicorn
+
+# Optional — real broker SDKs
+# kiteconnect==5.0.1
+# upstox-python-sdk==2.6.0

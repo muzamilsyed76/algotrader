@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Settings — AlgoTrader{% endblock %}
+{% block page_title %}Settings{% endblock %}
+{% block content %}
+<div class="grid g2">
+  <div>
+    <div class="card" style="margin-bottom:1rem">
+      <div class="card-title">Profile</div>
+      <div id="set-alert" style="display:none" class="alert"></div>
+      <div class="form-group">
+        <label class="form-label">Full Name</label>
+        <input class="form-input" id="s-name" value="{{ profile.full_name or '' }}" placeholder="Your full name">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <input class="form-input" value="{{ profile.username }}" disabled style="opacity:.5;cursor:not-allowed">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input class="form-input" value="{{ profile.email }}" disabled style="opacity:.5;cursor:not-allowed">
+      </div>
+      <hr class="divider">
+      <div class="card-title">Change Password</div>
+      <div class="form-group">
+        <label class="form-label">New Password</label>
+        <input class="form-input" type="password" id="s-pw" placeholder="Min 6 characters">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Confirm New Password</label>
+        <input class="form-input" type="password" id="s-pw2" placeholder="Repeat new password">
+      </div>
+      <button class="btn btn-primary" style="width:100%" onclick="saveSettings()">Save Changes</button>
+    </div>
+
+    <div class="card" style="margin:0">
+      <div class="card-title">Account Info</div>
+      <div style="font-size:13px">
+        <div class="flex-between" style="padding:7px 0;border-bottom:1px solid var(--bd)"><span style="color:var(--m1)">Member since</span><span class="mono">{{ profile.created_at[:10] if profile.created_at else '—' }}</span></div>
+        <div class="flex-between" style="padding:7px 0;border-bottom:1px solid var(--bd)"><span style="color:var(--m1)">Last login</span><span class="mono">{{ profile.last_login[:16] if profile.last_login else 'First time!' }}</span></div>
+        <div class="flex-between" style="padding:7px 0"><span style="color:var(--m1)">Account status</span><span class="badge badge-success">Active</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card" style="margin-bottom:1rem">
+      <div class="card-title">Recent Activity</div>
+      {% if activity %}
+        {% for a in activity %}
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd);font-size:13px">
+          <div>
+            <span class="badge badge-info" style="font-size:9px;margin-right:6px">{{ a.action }}</span>
+            <span style="color:var(--m2)">{{ a.detail or '—' }}</span>
+          </div>
+          <span class="mono" style="font-size:11px;color:var(--m1)">{{ a.created_at[11:16] if a.created_at else '' }}</span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div style="color:var(--m1);font-size:13px">No activity recorded yet.</div>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin:0">
+      <div class="card-title">Danger Zone</div>
+      <div style="font-size:13px;color:var(--m2);margin-bottom:1rem">Sign out of all sessions or reset your paper trading data.</div>
+      <div style="display:flex;gap:8px">
+        <a href="/logout" class="btn btn-danger btn-sm">Sign Out</a>
+        <button class="btn btn-sm" onclick="resetPaper()">Reset Paper Funds</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function saveSettings(){
+  const name=document.getElementById('s-name').value.trim();
+  const pw=document.getElementById('s-pw').value;
+  const pw2=document.getElementById('s-pw2').value;
+  const al=document.getElementById('set-alert');al.style.display='block';
+  if(pw&&pw!==pw2){al.className='alert alert-error';al.textContent='Passwords do not match.';return;}
+  const payload={full_name:name};
+  if(pw)payload.new_password=pw;
+  const d=await api('/api/settings/update',{method:'POST',body:JSON.stringify(payload)});
+  al.className='alert '+(d.success?'alert-success':'alert-error');
+  al.textContent=d.success?d.message:d.error;
+  setTimeout(()=>al.style.display='none',3500);
+}
+async function resetPaper(){
+  if(!confirm('Reset virtual wallet to ₹1,00,000? This cannot be undone.'))return;
+  await api('/api/wallet/deposit',{method:'POST',body:JSON.stringify({amount:100000-parseFloat(document.querySelector('.metric-value').textContent.replace(/[₹,]/g,'')||0)})});
+  location.reload();
+}
+</script>
+{% endblock %}

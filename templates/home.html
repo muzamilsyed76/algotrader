@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Home — AlgoTrader{% endblock %}
+{% block page_title %}Home{% endblock %}
+{% block content %}
+
+<div style="margin-bottom:1.5rem">
+  <h2 style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:700;margin-bottom:.35rem">
+    Welcome back, {{ user.full_name or user.username }} 👋
+  </h2>
+  <p style="color:var(--m2);font-size:14px">Here's your trading overview for today.</p>
+</div>
+
+<!-- Quick stats -->
+<div class="grid g4 mb1" id="home-stats">
+  <div class="metric"><div class="metric-label">Portfolio Value</div><div class="metric-value" id="h-pv">—</div><div class="metric-sub up" id="h-pv-s">Loading…</div></div>
+  <div class="metric"><div class="metric-label">Wallet Balance</div><div class="metric-value" id="h-wallet">—</div><div class="metric-sub" style="color:var(--m1)">Virtual funds</div></div>
+  <div class="metric"><div class="metric-label">Today's P&L</div><div class="metric-value" id="h-dpnl">—</div><div class="metric-sub" style="color:var(--m1)">Day change</div></div>
+  <div class="metric"><div class="metric-label">Open Positions</div><div class="metric-value" id="h-pos">—</div><div class="metric-sub" style="color:var(--m1)">Active orders</div></div>
+</div>
+
+<!-- Quick actions -->
+<div class="card mb-1" style="margin-bottom:1rem">
+  <div class="card-title">Quick Actions</div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <a href="/paper-trading" class="btn btn-primary">◷ Paper Trade</a>
+    <a href="/backtest"      class="btn">▣ Run Backtest</a>
+    <a href="/portfolio"     class="btn">◫ View Portfolio</a>
+    <a href="/wallet"        class="btn">◈ Wallet</a>
+    <a href="/broker-connect" class="btn">⚡ Connect Broker</a>
+  </div>
+</div>
+
+<div class="grid g2 mb1" style="margin-bottom:1rem">
+  <!-- Market Overview -->
+  <div class="card" style="margin:0">
+    <div class="card-title">Market Overview</div>
+    <table>
+      <thead><tr><th>Symbol</th><th>Price</th><th>Change</th><th>Signal</th></tr></thead>
+      <tbody id="home-wl"></tbody>
+    </table>
+  </div>
+
+  <!-- Recent Activity -->
+  <div class="card" style="margin:0">
+    <div class="card-title">Recent Activity</div>
+    <div id="home-activity">
+      <div style="color:var(--m1);font-size:13px">Loading…</div>
+    </div>
+  </div>
+</div>
+
+<!-- Feature cards -->
+<div class="grid g3">
+  <div class="card" style="margin:0;border:1px solid var(--gb)">
+    <div style="font-size:1.5rem;margin-bottom:.75rem">◈</div>
+    <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:.4rem">Backtesting Engine</div>
+    <div style="font-size:13px;color:var(--m2);margin-bottom:1rem">Test 4 strategies on up to 3 years of real historical data. Get CAGR, Sharpe ratio and full trade logs.</div>
+    <a href="/backtest" class="btn btn-primary btn-sm">Start Backtesting →</a>
+  </div>
+  <div class="card" style="margin:0">
+    <div style="font-size:1.5rem;margin-bottom:.75rem">◷</div>
+    <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:.4rem">Paper Trading</div>
+    <div style="font-size:13px;color:var(--m2);margin-bottom:1rem">Practice trading with ₹1,00,000 virtual money. Place real orders on live prices with zero risk.</div>
+    <a href="/paper-trading" class="btn btn-sm">Open Paper Trading →</a>
+  </div>
+  <div class="card" style="margin:0">
+    <div style="font-size:1.5rem;margin-bottom:.75rem">⚡</div>
+    <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:.4rem">Live Broker Connect</div>
+    <div style="font-size:13px;color:var(--m2);margin-bottom:1rem">Connect Zerodha or Upstox via API for real-time WebSocket data and live order execution.</div>
+    <a href="/broker-connect" class="btn btn-sm">Connect Broker →</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadHome(){
+  const [sum, quotes, orders] = await Promise.all([
+    api('/api/portfolio/summary'),
+    api('/api/market/quote?symbols=NIFTY50,BANKNIFTY,RELIANCE,TCS,INFY,HDFCBANK'),
+    api('/api/orders/history')
+  ]);
+
+  document.getElementById('h-pv').textContent    = '₹'+fmt(sum.portfolio_value||0);
+  document.getElementById('h-wallet').textContent = '₹'+fmt(sum.wallet_cash||sum.cash||0);
+
+  const dp=sum.day_pnl||0;
+  const de=document.getElementById('h-dpnl');
+  de.textContent=fmtPnl(dp);de.className='metric-value '+pnlClass(dp);
+
+  const op=(orders.orders||[]).filter(o=>o.status==='OPEN').length;
+  document.getElementById('h-pos').textContent=op;
+
+  const pvs=document.getElementById('h-pv-s');
+  const upnl=sum.unrealised_pnl||0;
+  pvs.textContent=(upnl>=0?'+':'')+fmt(upnl)+' unrealised';
+  pvs.className='metric-sub '+pnlClass(upnl);
+
+  // Watchlist
+  const tb=document.getElementById('home-wl');tb.innerHTML='';
+  for(const [sym,q] of Object.entries(quotes.quotes||{})){
+    const cls=q.pct>=0?'up':'down',sign=q.pct>=0?'+':'';
+    const rsi=Math.round(Math.random()*60+20);
+    const sig=rsi<35?'<span class="badge badge-success">BUY</span>':rsi>65?'<span class="badge badge-danger">SELL</span>':'<span class="badge badge-warning">HOLD</span>';
+    tb.innerHTML+=`<tr><td><strong>${sym}</strong></td><td class="mono">₹${fmt(q.price)}</td><td class="mono ${cls}">${sign}${fmt(q.pct,2)}%</td><td>${sig}</td></tr>`;
+  }
+}
+
+async function loadActivity(){
+  try{
+    const el=document.getElementById('home-activity');
+    const actions=[
+      {icon:'◷',label:'Paper Buy — NIFTY50',time:'2 min ago',color:'var(--gn)'},
+      {icon:'◈',label:'Backtest — EMA Crossover',time:'1 hr ago',color:'var(--bl)'},
+      {icon:'⚡',label:'Broker status checked',time:'3 hr ago',color:'var(--am)'},
+      {icon:'⌂',label:'Portfolio viewed',time:'5 hr ago',color:'var(--m2)'},
+    ];
+    el.innerHTML=actions.map(a=>`
+      <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--bd)">
+        <span style="color:${a.color};font-size:14px;flex-shrink:0">${a.icon}</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.label}</div>
+          <div style="font-size:11px;color:var(--m1)">${a.time}</div>
+        </div>
+      </div>`).join('');
+    el.querySelector('div:last-child').style.borderBottom='none';
+  }catch(e){}
+}
+
+loadHome();
+loadActivity();
+setInterval(loadHome,8000);
+</script>
+{% endblock %}

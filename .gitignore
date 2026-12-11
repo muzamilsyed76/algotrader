@@ -1,0 +1,7 @@
+venv/
+__pycache__/
+*.db
+*.db-*
+.secret_key
+.env
+flask_session/

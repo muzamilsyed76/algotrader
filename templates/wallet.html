@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Wallet — AlgoTrader{% endblock %}
+{% block page_title %}Wallet{% endblock %}
+{% block content %}
+
+<div class="grid g4 mb1">
+  <div class="metric" style="grid-column:span 2;background:var(--s1);border:1px solid var(--gb)">
+    <div class="metric-label">Available Balance</div>
+    <div class="metric-value" id="w-bal">₹{{ "{:,.2f}".format(wallet.virtual_cash) }}</div>
+    <div class="metric-sub up">Virtual paper trading funds</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Total Deposited</div>
+    <div class="metric-value">₹{{ "{:,.2f}".format(wallet.total_deposited) }}</div>
+    <div class="metric-sub" style="color:var(--m1)">Since account creation</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Net P&L</div>
+    <div class="metric-value" id="w-pnl">Loading…</div>
+    <div class="metric-sub" style="color:var(--m1)">Realised from trades</div>
+  </div>
+</div>
+
+<div class="grid g2" style="margin-bottom:1rem">
+  <!-- Deposit -->
+  <div class="card" style="margin:0">
+    <div class="card-title">Add Virtual Funds</div>
+    <div id="dep-alert" style="display:none" class="alert"></div>
+    <div class="form-group">
+      <label class="form-label">Amount (₹)</label>
+      <input class="form-input" type="number" id="dep-amount" placeholder="e.g. 50000" min="100" max="500000" step="100">
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem">
+      <button class="btn btn-sm" onclick="setAmt('dep-amount',10000)">+₹10K</button>
+      <button class="btn btn-sm" onclick="setAmt('dep-amount',25000)">+₹25K</button>
+      <button class="btn btn-sm" onclick="setAmt('dep-amount',50000)">+₹50K</button>
+      <button class="btn btn-sm" onclick="setAmt('dep-amount',100000)">+₹1L</button>
+    </div>
+    <button class="btn btn-primary" style="width:100%" onclick="doDeposit()">Deposit Funds →</button>
+  </div>
+
+  <!-- Withdraw -->
+  <div class="card" style="margin:0">
+    <div class="card-title">Withdraw Funds</div>
+    <div id="wdr-alert" style="display:none" class="alert"></div>
+    <div class="form-group">
+      <label class="form-label">Amount (₹)</label>
+      <input class="form-input" type="number" id="wdr-amount" placeholder="e.g. 20000" min="100" step="100">
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem">
+      <button class="btn btn-sm" onclick="setAmt('wdr-amount',5000)">₹5K</button>
+      <button class="btn btn-sm" onclick="setAmt('wdr-amount',10000)">₹10K</button>
+      <button class="btn btn-sm" onclick="setAmt('wdr-amount',25000)">₹25K</button>
+      <button class="btn btn-sm" onclick="document.getElementById('wdr-amount').value=parseFloat(document.getElementById('w-bal').textContent.replace(/[₹,]/g,''))||0">All</button>
+    </div>
+    <button class="btn btn-danger" style="width:100%;background:var(--rdd);color:var(--rd);border-color:var(--rdb)" onclick="doWithdraw()">Withdraw →</button>
+  </div>
+</div>
+
+<!-- Transaction History -->
+<div class="card">
+  <div class="flex-between mb-1">
+    <div class="card-title" style="margin:0">Transaction History</div>
+    <button class="btn btn-sm" onclick="loadTxns()">↺ Refresh</button>
+  </div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>#</th><th>Date & Time</th><th>Type</th><th>Amount</th><th>Description</th><th>Balance After</th></tr></thead>
+      <tbody id="txn-body">
+        {% for t in transactions %}
+        <tr>
+          <td class="mono" style="color:var(--m1)">{{ t.id }}</td>
+          <td class="mono" style="font-size:12px">{{ t.created_at }}</td>
+          <td>
+            {% if t.tx_type in ('DEPOSIT','CREDIT','TRADE_SELL') %}
+              <span class="badge badge-success">{{ t.tx_type }}</span>
+            {% elif t.tx_type in ('WITHDRAW','TRADE_BUY') %}
+              <span class="badge badge-warning">{{ t.tx_type }}</span>
+            {% else %}
+              <span class="badge badge-info">{{ t.tx_type }}</span>
+            {% endif %}
+          </td>
+          <td class="mono {% if t.tx_type in ('DEPOSIT','CREDIT','TRADE_SELL') %}up{% else %}neu{% endif %}">
+            ₹{{ "{:,.2f}".format(t.amount) }}
+          </td>
+          <td style="color:var(--m2)">{{ t.description }}</td>
+          <td class="mono">₹{{ "{:,.2f}".format(t.balance_after) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="text-align:center;color:var(--m1);padding:2rem">No transactions yet</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function setAmt(id,v){document.getElementById(id).value=v}
+
+async function doDeposit(){
+  const amt=parseFloat(document.getElementById('dep-amount').value)||0;
+  const al=document.getElementById('dep-alert');al.style.display='block';
+  const d=await api('/api/wallet/deposit',{method:'POST',body:JSON.stringify({amount:amt})});
+  al.className='alert '+(d.success?'alert-success':'alert-error');
+  al.textContent=d.success?d.message:d.error;
+  if(d.success){document.getElementById('w-bal').textContent='₹'+fmt(d.new_balance);loadTxns();}
+  setTimeout(()=>al.style.display='none',4000);
+}
+
+async function doWithdraw(){
+  const amt=parseFloat(document.getElementById('wdr-amount').value)||0;
+  const al=document.getElementById('wdr-alert');al.style.display='block';
+  const d=await api('/api/wallet/withdraw',{method:'POST',body:JSON.stringify({amount:amt})});
+  al.className='alert '+(d.success?'alert-success':'alert-error');
+  al.textContent=d.success?d.message:d.error;
+  if(d.success){document.getElementById('w-bal').textContent='₹'+fmt(d.new_balance);loadTxns();}
+  setTimeout(()=>al.style.display='none',4000);
+}
+
+async function loadTxns(){
+  const d=await api('/api/wallet/transactions');
+  const tbody=document.getElementById('txn-body');
+  if(!d.transactions?.length){tbody.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--m1);padding:2rem">No transactions yet</td></tr>';return;}
+  let h='';
+  for(const t of d.transactions){
+    const credit=['DEPOSIT','CREDIT','TRADE_SELL'].includes(t.tx_type);
+    const badgeCls=credit?'badge-success':['WITHDRAW','TRADE_BUY'].includes(t.tx_type)?'badge-warning':'badge-info';
+    const amtCls=credit?'up':'neu';
+    h+=`<tr>
+      <td class="mono" style="color:var(--m1)">${t.id}</td>
+      <td class="mono" style="font-size:12px">${t.created_at}</td>
+      <td><span class="badge ${badgeCls}">${t.tx_type}</span></td>
+      <td class="mono ${amtCls}">₹${fmt(t.amount)}</td>
+      <td style="color:var(--m2)">${t.description||'—'}</td>
+      <td class="mono">₹${fmt(t.balance_after)}</td>
+    </tr>`;
+  }
+  tbody.innerHTML=h;
+}
+
+async function loadPnl(){
+  const d=await api('/api/portfolio/summary');
+  const e=document.getElementById('w-pnl');
+  const p=d.realised_pnl||0;
+  e.textContent=fmtPnl(p);e.className='metric-value '+pnlClass(p);
+}
+
+loadPnl();
+</script>
+{% endblock %}

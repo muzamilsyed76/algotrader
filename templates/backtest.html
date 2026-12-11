@@ -1,0 +1,415 @@
+{% extends "base.html" %}
+{% block title %}Backtesting — AlgoTrader{% endblock %}
+{% block page_title %}Backtesting Engine{% endblock %}
+
+{% block content %}
+<div class="alert alert-info" style="margin-bottom:1rem">
+  ◈ Backtesting simulates how a strategy would have performed on historical data. No real orders are placed.
+</div>
+
+<div style="display:grid;grid-template-columns:320px 1fr;gap:1rem;align-items:start">
+
+  <!-- ── Config Panel ── -->
+  <div>
+    <div class="card">
+      <div class="card-title">Strategy Configuration</div>
+
+      <div class="form-group">
+        <label class="form-label">Instrument</label>
+        <select class="form-select" id="bt-symbol">
+          <optgroup label="Indices">
+            <option>NIFTY50</option><option>BANKNIFTY</option><option>SENSEX</option>
+          </optgroup>
+          <optgroup label="Large Cap">
+            <option>RELIANCE</option><option>TCS</option><option>INFY</option>
+            <option>HDFCBANK</option><option>ICICIBANK</option><option>SBIN</option>
+            <option>WIPRO</option><option>HINDUNILVR</option><option>KOTAKBANK</option>
+            <option>AXISBANK</option><option>LT</option><option>MARUTI</option>
+            <option>SUNPHARMA</option><option>ONGC</option>
+          </optgroup>
+          <optgroup label="Mid Cap / Growth">
+            <option>BAJFINANCE</option><option>TATAMOTORS</option><option>ADANIENT</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Strategy</label>
+        <select class="form-select" id="bt-strategy" onchange="onStrategyChange()">
+          <option value="ema_crossover">EMA Crossover</option>
+          <option value="rsi">RSI Threshold</option>
+          <option value="macd">MACD Signal</option>
+          <option value="combined">Combined (EMA + RSI + MACD)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Backtest Period</label>
+        <select class="form-select" id="bt-days">
+          <option value="90">3 Months</option>
+          <option value="180">6 Months</option>
+          <option value="365" selected>1 Year</option>
+          <option value="730">2 Years</option>
+          <option value="1095">3 Years</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Initial Capital (₹)</label>
+        <input class="form-input" type="number" id="bt-capital" value="100000" step="10000" />
+      </div>
+
+      <!-- EMA params -->
+      <div id="ema-params">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div class="form-group">
+            <label class="form-label">EMA Fast</label>
+            <input class="form-input" type="number" id="bt-ema-fast" value="20" min="3" max="50" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">EMA Slow</label>
+            <input class="form-input" type="number" id="bt-ema-slow" value="50" min="10" max="200" />
+          </div>
+        </div>
+      </div>
+
+      <!-- RSI params -->
+      <div id="rsi-params" style="display:none">
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+          <div class="form-group">
+            <label class="form-label">RSI Period</label>
+            <input class="form-input" type="number" id="bt-rsi-p" value="14" min="5" max="30" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Buy &lt;</label>
+            <input class="form-input" type="number" id="bt-rsi-buy" value="30" min="10" max="50" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Sell &gt;</label>
+            <input class="form-input" type="number" id="bt-rsi-sell" value="70" min="50" max="90" />
+          </div>
+        </div>
+      </div>
+
+      <hr class="divider" />
+      <div class="card-title">Risk Settings</div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div class="form-group">
+          <label class="form-label">Stop Loss %</label>
+          <input class="form-input" type="number" id="bt-sl" value="2.0" step="0.5" min="0.5" max="20" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Take Profit %</label>
+          <input class="form-input" type="number" id="bt-tp" value="4.0" step="0.5" min="1" max="50" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Brokerage per trade (%)</label>
+        <input class="form-input" type="number" id="bt-brok" value="0.03" step="0.01" min="0" max="1" />
+      </div>
+
+      <button class="btn btn-primary" id="bt-run-btn" style="width:100%;margin-top:0.25rem" onclick="runBacktest()">
+        ▶ Run Backtest
+      </button>
+      <div id="bt-loading" style="display:none;text-align:center;padding:10px;font-size:12px;color:var(--muted2)">
+        ⏳ Simulating trades…
+      </div>
+    </div>
+
+    <!-- Signal Logic Preview -->
+    <div class="card" id="logic-preview">
+      <div class="card-title">Entry / Exit Logic</div>
+      <div id="logic-box" style="background:var(--color-background-secondary);border-radius:8px;padding:12px;font-family:var(--font-mono);font-size:11px;line-height:1.9;color:var(--color-text-info)">
+        IF EMA(20) crosses above EMA(50)<br>
+        → BUY signal<br><br>
+        IF EMA(20) crosses below EMA(50)<br>
+        OR stop-loss / take-profit hit<br>
+        → SELL signal
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Results Panel ── -->
+  <div>
+    <!-- Before run -->
+    <div id="bt-placeholder" class="card" style="text-align:center;padding:3rem">
+      <div style="font-size:2rem;margin-bottom:1rem">◈</div>
+      <div style="font-size:15px;font-weight:500;color:var(--color-text-primary);margin-bottom:8px">Ready to backtest</div>
+      <div style="font-size:13px;color:var(--muted2)">Configure your strategy on the left and click Run Backtest</div>
+    </div>
+
+    <!-- Results (hidden until run) -->
+    <div id="bt-results" style="display:none">
+
+      <!-- Metric Cards -->
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:1rem" id="metric-grid">
+        <div class="metric"><div class="metric-label">CAGR</div><div class="metric-value" id="r-cagr">—</div></div>
+        <div class="metric"><div class="metric-label">Win Rate</div><div class="metric-value" id="r-wr">—</div></div>
+        <div class="metric"><div class="metric-label">Profit Factor</div><div class="metric-value" id="r-pf">—</div></div>
+        <div class="metric"><div class="metric-label">Sharpe Ratio</div><div class="metric-value" id="r-sr">—</div></div>
+        <div class="metric"><div class="metric-label">Total P&L</div><div class="metric-value" id="r-pnl">—</div></div>
+        <div class="metric"><div class="metric-label">Max Drawdown</div><div class="metric-value" id="r-dd">—</div></div>
+        <div class="metric"><div class="metric-label">Total Trades</div><div class="metric-value" id="r-tt">—</div></div>
+        <div class="metric"><div class="metric-label">Final Capital</div><div class="metric-value" id="r-fc">—</div></div>
+      </div>
+
+      <!-- Equity Curve Chart -->
+      <div class="card" style="margin-bottom:1rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+          <div class="card-title" style="margin:0">Equity Curve</div>
+          <div id="eq-badge" class="badge"></div>
+        </div>
+        <div style="position:relative;height:220px">
+          <canvas id="eqCurveChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Win / Loss breakdown -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem">
+        <div class="card" style="margin:0">
+          <div class="card-title">Monthly P&L</div>
+          <div style="position:relative;height:160px">
+            <canvas id="monthlyChart"></canvas>
+          </div>
+        </div>
+        <div class="card" style="margin:0">
+          <div class="card-title">Trade Outcome Distribution</div>
+          <div style="position:relative;height:160px">
+            <canvas id="distChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Trade Log -->
+      <div class="card" style="margin:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+          <div class="card-title" style="margin:0">Trade Log</div>
+          <div style="font-size:12px;color:var(--muted2)" id="log-count"></div>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>Date</th><th>Type</th><th>Price (₹)</th>
+                <th>Qty</th><th>P&L (₹)</th><th>Cumulative (₹)</th><th>Result</th>
+              </tr>
+            </thead>
+            <tbody id="trade-log"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let eqChart, monthChart, distChart;
+
+function onStrategyChange() {
+  const s = document.getElementById('bt-strategy').value;
+  document.getElementById('ema-params').style.display  = (s === 'ema_crossover' || s === 'combined') ? 'block' : 'none';
+  document.getElementById('rsi-params').style.display  = (s === 'rsi'           || s === 'combined') ? 'block' : 'none';
+
+  const logics = {
+    ema_crossover: `IF EMA(fast) crosses above EMA(slow)\n→ BUY signal\n\nIF EMA(fast) crosses below EMA(slow)\nOR stop-loss / take-profit hit\n→ SELL signal`,
+    rsi:           `IF RSI &lt; buy_threshold\n→ BUY signal\n\nIF RSI &gt; sell_threshold\nOR stop-loss / take-profit hit\n→ SELL signal`,
+    macd:          `IF MACD line crosses above signal line\n→ BUY signal\n\nIF MACD line crosses below signal line\nOR stop-loss / take-profit hit\n→ SELL signal`,
+    combined:      `IF EMA(fast) &gt; EMA(slow)\nAND RSI &lt; buy_threshold\nAND MACD &gt; signal_line\n→ STRONG BUY\n\nIF any sell condition met\nOR stop-loss / take-profit hit\n→ SELL signal`,
+  };
+  document.getElementById('logic-box').innerHTML = (logics[s] || '').replace(/\n/g, '<br>');
+}
+
+async function runBacktest() {
+  const btn  = document.getElementById('bt-run-btn');
+  const load = document.getElementById('bt-loading');
+  btn.disabled   = true;
+  btn.textContent = '⏳ Running…';
+  load.style.display = 'block';
+  document.getElementById('bt-placeholder').style.display = 'none';
+  document.getElementById('bt-results').style.display     = 'none';
+
+  const payload = {
+    symbol:          document.getElementById('bt-symbol').value,
+    strategy:        document.getElementById('bt-strategy').value,
+    ema_fast:        +document.getElementById('bt-ema-fast').value,
+    ema_slow:        +document.getElementById('bt-ema-slow').value,
+    rsi_period:      +document.getElementById('bt-rsi-p').value,
+    rsi_buy:         +document.getElementById('bt-rsi-buy').value,
+    rsi_sell:        +document.getElementById('bt-rsi-sell').value,
+    initial_capital: +document.getElementById('bt-capital').value,
+    days:            +document.getElementById('bt-days').value,
+    stop_loss_pct:   +document.getElementById('bt-sl').value,
+    take_profit_pct: +document.getElementById('bt-tp').value,
+    brokerage_pct:   +document.getElementById('bt-brok').value,
+  };
+
+  try {
+    const d = await api('/api/backtest/run', { method: 'POST', body: JSON.stringify(payload) });
+    if (d.error) { alert('Error: ' + d.error); return; }
+    renderResults(d);
+  } catch(e) {
+    alert('Request failed: ' + e);
+  } finally {
+    btn.disabled    = false;
+    btn.textContent = '▶ Run Backtest';
+    load.style.display = 'none';
+  }
+}
+
+function renderResults(d) {
+  document.getElementById('bt-results').style.display = 'block';
+
+  // Metric cards
+  const cagr  = d.cagr;
+  const pnl   = d.total_pnl;
+  document.getElementById('r-cagr').textContent = (cagr >= 0 ? '+' : '') + cagr + '%';
+  document.getElementById('r-cagr').className   = 'metric-value ' + (cagr >= 0 ? 'up' : 'down');
+  document.getElementById('r-wr').textContent   = d.win_rate + '%';
+  document.getElementById('r-wr').className     = 'metric-value ' + (d.win_rate >= 50 ? 'up' : 'down');
+  document.getElementById('r-pf').textContent   = d.profit_factor >= 999 ? '∞' : d.profit_factor;
+  document.getElementById('r-pf').className     = 'metric-value ' + (d.profit_factor >= 1 ? 'up' : 'down');
+  document.getElementById('r-sr').textContent   = d.sharpe_ratio;
+  document.getElementById('r-sr').className     = 'metric-value ' + (d.sharpe_ratio >= 1 ? 'up' : 'down');
+  document.getElementById('r-pnl').textContent  = fmtPnl(pnl);
+  document.getElementById('r-pnl').className    = 'metric-value ' + pnlClass(pnl);
+  document.getElementById('r-dd').textContent   = '-' + d.max_drawdown + '%';
+  document.getElementById('r-dd').className     = 'metric-value down';
+  document.getElementById('r-tt').textContent   = d.total_trades;
+  document.getElementById('r-fc').textContent   = '₹' + fmt(d.final_capital);
+  document.getElementById('r-fc').className     = 'metric-value ' + pnlClass(d.final_capital - d.initial_capital);
+
+  // Equity badge
+  const eqBadge = document.getElementById('eq-badge');
+  const ret = ((d.final_capital - d.initial_capital) / d.initial_capital * 100).toFixed(1);
+  eqBadge.textContent  = (ret >= 0 ? '+' : '') + ret + '% return';
+  eqBadge.className    = 'badge ' + (ret >= 0 ? 'badge-success' : 'badge-danger');
+
+  // Equity Curve
+  const eq     = d.equity || [];
+  const eqDates  = eq.map(e => e.date.slice(5));
+  const eqValues = eq.map(e => e.value);
+  const step = Math.max(1, Math.floor(eqDates.length / 30));
+  const sampledDates  = eqDates.filter((_, i) => i % step === 0);
+  const sampledValues = eqValues.filter((_, i) => i % step === 0);
+
+  if (eqChart) eqChart.destroy();
+  eqChart = new Chart(document.getElementById('eqCurveChart').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: sampledDates,
+      datasets: [
+        {
+          label: 'Portfolio Value',
+          data: sampledValues,
+          borderColor: sampledValues[sampledValues.length-1] >= sampledValues[0] ? '#00d4aa' : '#f43f5e',
+          backgroundColor: sampledValues[sampledValues.length-1] >= sampledValues[0] ? 'rgba(0,212,170,0.07)' : 'rgba(244,63,94,0.07)',
+          fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2,
+        },
+        {
+          label: 'Initial Capital',
+          data: sampledDates.map(() => d.initial_capital),
+          borderColor: 'rgba(255,255,255,0.15)',
+          borderDash: [4, 4], pointRadius: 0, borderWidth: 1, fill: false,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#64748b', font: { size: 10 }, maxTicksLimit: 10 } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#64748b', font: { size: 10 }, callback: v => '₹' + (v/1000).toFixed(1) + 'k' } }
+      }
+    }
+  });
+
+  // Monthly P&L bar
+  const sellTrades = (d.trades || []).filter(t => t.type === 'SELL');
+  const monthly = {};
+  for (const t of sellTrades) {
+    const mon = (t.date || '').slice(0, 7);
+    if (mon) monthly[mon] = (monthly[mon] || 0) + (t.pnl || 0);
+  }
+  const mKeys = Object.keys(monthly).sort();
+  const mVals = mKeys.map(k => Math.round(monthly[k]));
+  if (monthChart) monthChart.destroy();
+  monthChart = new Chart(document.getElementById('monthlyChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: mKeys.map(k => k.slice(5)),
+      datasets: [{ data: mVals, backgroundColor: mVals.map(v => v >= 0 ? 'rgba(0,212,170,0.75)' : 'rgba(244,63,94,0.75)'), borderRadius: 4 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 10 }, maxRotation: 45 } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#64748b', font: { size: 10 }, callback: v => '₹' + v } }
+      }
+    }
+  });
+
+  // Distribution doughnut
+  if (distChart) distChart.destroy();
+  distChart = new Chart(document.getElementById('distChart').getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Winning Trades', 'Losing Trades'],
+      datasets: [{ data: [d.win_trades, d.loss_trades], backgroundColor: ['rgba(0,212,170,0.8)', 'rgba(244,63,94,0.8)'], borderWidth: 0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 }, boxWidth: 10 } } },
+      cutout: '58%'
+    }
+  });
+
+  // Trade log
+  const tbody = document.getElementById('trade-log');
+  document.getElementById('log-count').textContent = 'Showing last ' + sellTrades.length + ' closed trades';
+  let cum = d.initial_capital;
+  let html = '';
+  let idx = 0;
+  for (const t of (d.trades || [])) {
+    idx++;
+    if (t.type === 'SELL') {
+      cum += (t.pnl || 0);
+      const cls  = (t.pnl || 0) >= 0 ? 'up' : 'down';
+      const res  = (t.pnl || 0) >= 0 ? 'badge badge-success' : 'badge badge-danger';
+      const resT = (t.pnl || 0) >= 0 ? 'WIN' : 'LOSS';
+      html += `
+        <tr>
+          <td class="mono" style="color:var(--muted2)">${idx}</td>
+          <td class="mono">${t.date || '—'}</td>
+          <td><span class="badge badge-danger">SELL</span></td>
+          <td class="mono">₹${fmt(t.price)}</td>
+          <td class="mono">${t.qty}</td>
+          <td class="mono ${cls}">${fmtPnl(t.pnl || 0)}</td>
+          <td class="mono">₹${fmt(cum)}</td>
+          <td><span class="${res}">${resT}</span></td>
+        </tr>`;
+    } else {
+      html += `
+        <tr>
+          <td class="mono" style="color:var(--muted2)">${idx}</td>
+          <td class="mono">${t.date || '—'}</td>
+          <td><span class="badge badge-info">BUY</span></td>
+          <td class="mono">₹${fmt(t.price)}</td>
+          <td class="mono">${t.qty}</td>
+          <td class="mono" style="color:var(--muted2)">—</td>
+          <td class="mono">₹${fmt(cum)}</td>
+          <td><span class="badge" style="background:var(--color-background-secondary);color:var(--muted2)">OPEN</span></td>
+        </tr>`;
+    }
+  }
+  tbody.innerHTML = html || '<tr><td colspan="8" style="text-align:center;color:var(--muted2);padding:1rem">No trades generated with these parameters</td></tr>';
+}
+
+onStrategyChange();
+</script>
+{% endblock %}

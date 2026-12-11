@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>AlgoTrader — Sign In</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Mono:wght@400&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0b0d;--surf:#111318;--bd:rgba(255,255,255,0.07);--tx:#e8eaf0;--mt:#6b7280;--ac:#00d4aa;--acd:rgba(0,212,170,0.12);--rd:#f43f5e;--rdd:rgba(244,63,94,0.12)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,170,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,170,0.025) 1px,transparent 1px);background-size:48px 48px;pointer-events:none}
+.wrap{width:100%;max-width:400px;padding:1.5rem;position:relative;z-index:1}
+.brand{text-align:center;margin-bottom:2rem}
+.logo{font-family:'Syne',sans-serif;font-size:2rem;font-weight:800;letter-spacing:-1px}.logo span{color:var(--ac)}
+.sub{font-family:'DM Mono',monospace;font-size:10px;color:var(--mt);letter-spacing:2px;text-transform:uppercase;margin-top:4px}
+.card{background:var(--surf);border:1px solid var(--bd);border-radius:16px;padding:2rem}
+.ctitle{font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700;margin-bottom:1.5rem}
+.fg{margin-bottom:1rem}
+.fl{display:block;font-size:11px;font-family:'DM Mono',monospace;color:var(--mt);letter-spacing:.5px;margin-bottom:5px}
+.fi{width:100%;padding:11px 14px;background:rgba(255,255,255,0.04);border:1px solid var(--bd);border-radius:8px;color:var(--tx);font-size:14px;transition:border-color .2s}
+.fi:focus{outline:none;border-color:var(--ac);background:var(--acd)}
+.btn{width:100%;padding:12px;background:var(--ac);border:none;border-radius:8px;color:#0a0b0d;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;cursor:pointer;margin-top:.5rem;transition:opacity .2s}
+.btn:hover{opacity:.88}
+.err{background:var(--rdd);border:1px solid rgba(244,63,94,.3);border-radius:8px;padding:10px 14px;font-size:13px;color:var(--rd);margin-bottom:1rem}
+.foot{text-align:center;margin-top:1.25rem;font-size:13px;color:var(--mt)}
+.foot a{color:var(--ac);text-decoration:none}.foot a:hover{text-decoration:underline}
+.div{display:flex;align-items:center;gap:12px;margin:1.25rem 0;color:var(--mt);font-size:12px}
+.div::before,.div::after{content:'';flex:1;height:1px;background:var(--bd)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <div class="logo">Algo<span>Trader</span></div>
+    <div class="sub">Algorithmic Trading Platform</div>
+  </div>
+  <div class="card">
+    <div class="ctitle">Sign in to your account</div>
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf }}">
+      <div class="fg"><label class="fl">Username or Email</label>
+        <input class="fi" name="username" type="text" placeholder="Enter username or email" autocomplete="username"></div>
+      <div class="fg"><label class="fl">Password</label>
+        <input class="fi" name="password" type="password" placeholder="Enter password" autocomplete="current-password"></div>
+      <button class="btn" type="submit">Sign In →</button>
+    </form>
+    <div class="div">or</div>
+    <div class="foot">Don't have an account? <a href="/signup">Create one free</a></div>
+  </div>
+</div>
+</body>
+</html>
