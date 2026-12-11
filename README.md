@@ -2,7 +2,7 @@
 
 A full-stack Flask web application for **backtesting trading strategies** and **practising paper trading** on NSE instruments with virtual money. Built as a BSc IT final year project.
 
-> **Live demo:** _add your deployed link here_
+> **Live demo: https://algotrader-s3xj.onrender.com
 
 ---
 
@@ -39,14 +39,23 @@ Stocks: RELIANCE, TCS, INFY, HDFCBANK, ICICIBANK, SBIN, WIPRO, HINDUNILVR, KOTAK
 
 ---
 
+
 ## Screenshots
 
-_Add 3–4 screenshots here (Dashboard, Market Watch, Backtest results, Trade Journal)._
+### Home
+![Home](screenshots/home.png)
 
-```
-![Dashboard](docs/dashboard.png)
-![Backtest](docs/backtest.png)
-```
+### Dashboard
+![Dashboard](screenshots/dashboard.png)
+
+### Paper Trading
+![Paper Trading](screenshots/paper-trading.png)
+
+### Wallet
+![Wallet](screenshots/wallet.png)
+
+### Login and Signup
+![Login and Signup](screenshots/loginsignup.png)
 
 ---
 
