@@ -1,6 +1,7 @@
 Flask==3.0.3
 Flask-Session==0.8.0
-yfinance==0.2.40
+yfinance
+curl_cffi
 gunicorn
 
 # Optional — real broker SDKs
