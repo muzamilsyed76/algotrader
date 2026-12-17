@@ -51,29 +51,35 @@ KITE_TOKENS = {
 
 PAPER_CAPITAL = 100_000.0
 
-_CACHE, _BUSY = {}, set()
+_CACHE, _BUSY = {}, {}
 _LOCK = threading.Lock()
 
 def _refresh(key, fetch):
-    with _LOCK:
-        try:
-            value = fetch()
-        except Exception as e:
-            print("[yfinance]", e)
+    try:
+        value = fetch()
+        if value is not None and getattr(value, "empty", False):
             value = None
+    except Exception as e:
+        print("[yfinance]", e)
+        value = None
+    with _LOCK:
+        if value is None and key in _CACHE:
+            value = _CACHE[key][1]
         _CACHE[key] = (time.time(), value)
-        _BUSY.discard(key)
-    return value
+        _BUSY.pop(key, None)
 
-def cached(key, seconds, fetch):
-    hit = _CACHE.get(key)
-    if hit and time.time() - hit[0] < max(seconds, 900):
-        # answer at once with saved data; update old data in the background
-        if time.time() - hit[0] >= seconds and key not in _BUSY:
-            _BUSY.add(key)
-            threading.Thread(target=_refresh, args=(key, fetch), daemon=True).start()
-        return hit[1]
-    return _refresh(key, fetch)
+def cached(key, seconds, fetch, wait=0):
+    """Never make a page wait for Yahoo: download in the background."""
+    with _LOCK:
+        hit = _CACHE.get(key)
+        worker = _BUSY.get(key)
+        if worker is None and (not hit or time.time() - hit[0] >= seconds):
+            worker = _BUSY[key] = threading.Thread(target=_refresh, args=(key, fetch), daemon=True)
+            worker.start()
+    if wait and worker and (not hit or hit[1] is None):
+        worker.join(wait)
+        hit = _CACHE.get(key)
+    return hit[1] if hit else None
 
 
 class BrokerClient:
@@ -278,7 +284,7 @@ class BrokerClient:
     # ════════════════════════════════════════════════════════════
     #  MARKET DATA
     # ════════════════════════════════════════════════════════════
-    def get_quotes(self, symbols: list) -> dict:
+    def get_quotes(self, symbols: list, wait: float = 0) -> dict:
         # 1. WebSocket live feed (Zerodha / Upstox)
         if self._ws_running and self._ws_prices:
             q = {s: self._ws_prices[s] for s in symbols if s in self._ws_prices}
@@ -322,7 +328,7 @@ class BrokerClient:
                 tks = list(YAHOO_TICKERS.values())   # one download serves every page
                 data = cached("quotes", 60, lambda: yf.download(
                     tks, period="5d", interval="1d",
-                    progress=False, auto_adjust=True))
+                    progress=False, auto_adjust=True, timeout=10), wait=wait)
                 if data is not None and not data.empty:
                     close = data["Close"] if "Close" in data else data
                     q = {}
@@ -371,7 +377,7 @@ class BrokerClient:
                          "open": round(p*0.998,2)}
         return {"quotes": q, "source": "simulator"}
 
-    def get_historical(self, symbol: str, interval: str = "day", days: int = 365) -> dict:
+    def get_historical(self, symbol: str, interval: str = "day", days: int = 365, wait: float = 0) -> dict:
         # 1. Zerodha historical
         if self.mode == "live" and self._kite:
             try:
@@ -390,7 +396,7 @@ class BrokerClient:
                 import yfinance as yf
                 tk  = yf.Ticker(YAHOO_TICKERS.get(symbol, symbol + ".NS"))
                 df  = cached(f"h:{symbol}:{days}", 600, lambda: tk.history(
-                    period=f"{days}d", interval="1d", auto_adjust=True))
+                    period=f"{days}d", interval="1d", auto_adjust=True, timeout=10), wait=wait)
                 if df is not None and not df.empty:
                     candles = [{"date": str(dt)[:10],
                                 "open":   round(float(row["Open"]),   2),
@@ -558,7 +564,7 @@ class BrokerClient:
     def run_backtest(self, symbol, strategy, ema_fast, ema_slow, rsi_period,
                      rsi_buy, rsi_sell, initial_capital, days,
                      stop_loss_pct, take_profit_pct, brokerage_pct) -> dict:
-        hist    = self.get_historical(symbol, "day", days)
+        hist    = self.get_historical(symbol, "day", days, wait=12)
         candles = hist["candles"]
         if len(candles) < max(ema_slow+5, rsi_period+5):
             return {"error": "Not enough data. Reduce EMA slow period or increase days."}

@@ -129,6 +129,6 @@ async function loadActivity(){
 
 loadHome();
 loadActivity();
-setInterval(loadHome,8000);
+	poll(loadHome,20000);
 </script>
 {% endblock %}

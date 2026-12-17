@@ -38,6 +38,6 @@ async function load(){
   try{quotes=(await api('/api/market/quote?symbols='+ALL)).quotes;draw()}
   catch(e){document.getElementById('rows').innerHTML='<tr><td colspan="4">Could not load prices.</td></tr>'}
 }
-load();setInterval(load,30000);
+poll(load,30000);
 </script>
 {% endblock %}

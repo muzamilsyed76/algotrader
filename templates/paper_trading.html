@@ -278,7 +278,7 @@ async function loadSummaryMetrics() {
 
 fetchLTP();
 loadOrders();
-setInterval(fetchLTP, 4000);
-setInterval(loadOrders, 6000);
+poll(fetchLTP, 10000);
+poll(loadOrders, 15000);
 </script>
 {% endblock %}

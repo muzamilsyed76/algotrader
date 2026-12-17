@@ -130,6 +130,6 @@ async function loadPortfolio() {
 }
 
 loadPortfolio();
-setInterval(loadPortfolio, 6000);
+poll(loadPortfolio, 20000);
 </script>
 {% endblock %}

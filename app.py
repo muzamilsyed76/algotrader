@@ -409,7 +409,7 @@ def api_place_order():
     symbol = data.get("symbol")
     side   = data.get("order_type", "BUY")
     qty    = int(to_number(data.get("quantity")))
-    quote  = broker.get_quotes([symbol])["quotes"].get(symbol) if symbol in BASE_PRICES else None
+    quote  = broker.get_quotes([symbol], wait=8)["quotes"].get(symbol) if symbol in BASE_PRICES else None
     price  = to_number(quote["price"]) if quote else 0   # server decides the price
     if side not in ("BUY", "SELL") or qty <= 0 or price <= 0:
         return jsonify({"success": False, "error": "Invalid order."})

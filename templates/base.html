@@ -162,6 +162,7 @@ canvas{max-height:240px}
 // Clock
 function clk(){const e=document.getElementById('tb-time');if(e)e.textContent=new Date().toLocaleTimeString('en-IN',{hour12:false})}
 setInterval(clk,1000);clk();
+function poll(fn,ms){setTimeout(async function run(){if(!document.hidden){try{await fn()}catch(e){}}setTimeout(run,ms)},ms)}
 
 // Broker status poll
 async function pollBroker(){
@@ -179,10 +180,10 @@ async function pollBroker(){
     }
   }catch(e){}
 }
-pollBroker();setInterval(pollBroker,10000);
+pollBroker();poll(pollBroker,30000);
 
 // Helpers
-async function api(url,opts={}){const r=await fetch(url,{headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},...opts});return r.json()}
+async function api(url,opts={}){const r=await fetch(url,{signal:AbortSignal.timeout(60000),headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},...opts});return r.json()}
 function fmt(n,d=2){return Number(n).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d})}
 function fmtPnl(n){const v=Number(n);return(v>=0?'+₹':'-₹')+Math.abs(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function pnlClass(n){return Number(n)>=0?'up':'down'}
