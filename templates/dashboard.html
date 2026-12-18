@@ -124,12 +124,12 @@ async function loadEquityChart() {
 
 // ── Watchlist ────────────────────────────────────────────────────
 async function loadWatchlist() {
-  const d = await api('/api/market/quote?symbols=NIFTY50,BANKNIFTY,SENSEX,RELIANCE,TCS,INFY,HDFCBANK,ICICIBANK,SBIN,WIPRO,BAJFINANCE,TATAMOTORS,ADANIENT,HINDUNILVR,KOTAKBANK,AXISBANK,LT,MARUTI,SUNPHARMA,ONGC');
-  const src = d.source === 'live' ? 'LIVE' : 'SIMULATOR';
+  const d = await api('/api/market/quote?symbols=NIFTY50,BANKNIFTY,SENSEX,RELIANCE,TCS,INFY,HDFCBANK,ICICIBANK,SBIN,WIPRO,BAJFINANCE,TMPV,ADANIENT,HINDUNILVR,KOTAKBANK,AXISBANK,LT,MARUTI,SUNPHARMA,ONGC');
+  const labels = {websocket_live:'LIVE', zerodha_rest:'LIVE', upstox_rest:'LIVE', yfinance_delayed:'DELAYED', simulator:'SIMULATOR'};
+  const src = labels[d.source] || 'SIMULATOR';
   const srcEl = document.getElementById('wl-source');
   srcEl.textContent = src;
-  srcEl.className = d.source === 'live' ? 'badge badge-accent' : 'badge badge-amber';
-
+  srcEl.className = src === 'SIMULATOR' ? 'badge badge-amber' : 'badge badge-accent';
   const tbody = document.getElementById('watchlist-body');
   tbody.innerHTML = '';
   for (const [sym, q] of Object.entries(d.quotes || {})) {

@@ -1,7 +1,16 @@
+# Python
 venv/
 __pycache__/
+*.pyc
+
+# Local data and secrets
 *.db
 *.db-*
 .secret_key
 .env
 flask_session/
+
+# Editor and system files
+.vscode/
+.DS_Store
+Thumbs.db
